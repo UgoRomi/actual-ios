@@ -70,6 +70,9 @@ const knownTypes = new Set([
 export async function dashboard() {
   const prefs = await syncedPrefs();
   const pages = await rows<{ id: string; name: string | null }>(lib.q("dashboard_pages").select("*"));
+  // Each device seeds its own dashboard ID. As on the web, the first
+  // page in Actual's sort order adopts widgets whose page is unknown here.
+  const pageIds = new Set(pages.map((page) => page.id));
   const widgets = await rows<{
     id: string;
     dashboard_page_id: string | null;
@@ -96,7 +99,9 @@ export async function dashboard() {
       id: page.id,
       name: page.name ?? "",
       widgets: shown
-        .filter((w) => w.dashboard_page_id === page.id)
+        .filter(({ dashboard_page_id: id }) =>
+          id === page.id || (page === pages[0] && (id === null || !pageIds.has(id))),
+        )
         .map((w) => {
           const meta = record(w.meta);
           return {

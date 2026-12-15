@@ -52,7 +52,7 @@ The budget's default currency code is used when present; otherwise amounts have 
 
 ## Build
 
-Requires macOS, Xcode with the iOS 26 SDK or later, Node 22+, and Yarn 4. Tested with Xcode 27 and an iOS 26 simulator. The deployment target is iOS 26.
+Requires macOS, Xcode with the iOS 26 SDK or later, Node 22.18+ and Yarn 4. Tested with Xcode 27 and an iOS 26 simulator. The deployment target is iOS 26.
 
 The build consumes a separate Actual checkout, by default `../actual`. Its exact tested revision is recorded in [Engine/upstream.json](Engine/upstream.json); the build rejects a different commit. Use a dedicated checkout for that revision if your main Actual checkout has advanced.
 

@@ -461,7 +461,7 @@ chevrotain 6.5.0 (Apache-2.0)
    limitations under the License.
 
 
-csv-parse 7.0.2 (MIT)
+csv-parse 7.0.3 (MIT)
 The MIT License (MIT)
 
 Copyright (c) 2010 Adaltas
@@ -485,7 +485,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-csv-stringify 6.8.1 (MIT)
+csv-stringify 6.9.0 (MIT)
 The MIT License (MIT)
 
 Copyright (c) 2010 Adaltas
@@ -653,7 +653,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-es-toolkit 1.49.0 (MIT)
+es-toolkit 1.52.0 (MIT)
 MIT License
 
 Copyright (c) 2024 Viva Republica, Inc.
@@ -855,7 +855,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-handlebars 4.7.9 (MIT)
+handlebars 4.7.10 (MIT)
 Copyright (C) 2011-2019 by Yehuda Katz
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -973,13 +973,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-hyperformula 3.3.0 (GPL-3.0-only)
+hyperformula 3.5.0 (GPL-3.0-only)
 Copyright (c) HANDSONCODE sp. z o. o.
 
 HYPERFORMULA is a software distributed by HANDSONCODE sp. z o. o., a
 Polish corporation based in Gdynia, Poland, at Aleja Zwyciestwa 96-98,
 registered by the District Court in Gdansk under number 538651,
-EU VAT: PL5862294002, share capital: PLN 62,800.00.
+EU VAT: PL5862294002, share capital: PLN 67,200.00.
 
 This software is dual-licensed, giving you the option to use it under
 either a proprietary license or the GNU General Public License version 3
@@ -1716,7 +1716,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 
-uuid 14.0.2 (MIT)
+uuid 14.0.3 (MIT)
 The MIT License (MIT)
 
 Copyright (c) 2010-2020 Robert Kieffer and other contributors

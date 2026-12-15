@@ -459,3 +459,13 @@ Opening the app sometimes showed an error on the welcome screen that **Try again
 `./scripts/test-engine.sh`, `./scripts/build.sh`, and `./scripts/test-auto-sync.sh` passed. The automatic sync test makes the saved credentials unreadable, then checks that a background start shows the error, a retry that fails again does not repeat on its own, and opening the app after the credentials are readable starts with no error.
 
 Not verified end to end: a locked device, and moving Keychain items saved by an earlier build. Both need a physical device.
+
+## Actual 26.12.0 (2026-12-15)
+
+Updated the engine from 26.10.0 to the stable 26.12.0 release (`50f3cd0c43cf728ea6d3902bc0b71db97b7cd237`). The native SQLite adapter follows Actual's desktop storage lifecycle and honors immediate transactions during sync. It uses upstream's REGEXP implementation so an invalid pattern matches nothing.
+
+The new migration adds dashboard page ordering. The reports test places a second page first and checks that a widget synced from an unknown page appears only on that first page, matching the web client.
+
+With core, API and sync server built from the same tag, `node Engine/typecheck.mjs`, `./scripts/test-engine.sh`, `./scripts/test-sync.sh`, `./scripts/test-auto-sync.sh`, `./scripts/test-bank-sync.sh` and `./scripts/test-openid.sh` passed using disposable budgets and local fixtures.
+
+`./scripts/build.sh` built the iOS simulator app.

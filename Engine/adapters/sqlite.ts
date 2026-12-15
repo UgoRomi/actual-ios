@@ -5,7 +5,31 @@ import { sqlFunctions } from "../sql-functions";
 declare function _registerSQL(db: number, name: string, arity: number, fn: unknown): void;
 type Database = { id: number; depth: number };
 type Statement = { db: Database; sql: string };
-export async function init() {}
+export {
+  BudgetInUseError,
+  StorageLostError,
+  StorageMigrationError,
+  StorageUnavailableError,
+} from "@actual/source/platform/server/sqlite/storage/errors.ts";
+
+// Actual calls native disk storage "legacy". Only browser backends buffer
+// writes, release storage between tabs, or migrate between file layouts.
+export function getStorageBackend() {
+  return "legacy" as const;
+}
+export async function init() {
+  return getStorageBackend();
+}
+export async function flushSqliteStorage() {}
+export async function releaseSqliteStorage() {}
+export function resumeSqliteStorage() {}
+export async function revertSqliteStorageToLegacy() {}
+export async function hasMigratedSqliteFiles() {
+  return false;
+}
+
+// Swift prepares and finalizes each query. The JS cache holds only SQL text.
+export function finalizeStatement(_statement: Statement) {}
 export function setWasmBinary() {}
 export function openDatabase(input: string | Uint8Array): Database {
   const id = native<number>(
@@ -46,16 +70,28 @@ export function runQuery<T>(
 export function execQuery(db: Database, sql: string) {
   native("sql.exec", { id: db.id, sql });
 }
-export function transaction<T>(db: Database, fn: () => T): T {
-  const name = "native_sp_" + db.depth++;
-  execQuery(db, "SAVEPOINT " + name);
+export function transaction<T>(
+  db: Database,
+  fn: () => T,
+  { immediate = false }: { immediate?: boolean } = {},
+): T {
+  // Sync requests the write lock before reading. Nested writes still need
+  // savepoints because SQLite cannot start a second transaction.
+  const beginImmediate = immediate && db.depth === 0;
+  const name = "native_sp_" + db.depth;
+  execQuery(db, beginImmediate ? "BEGIN IMMEDIATE" : "SAVEPOINT " + name);
+  db.depth++;
   try {
     const result = fn();
-    execQuery(db, "RELEASE " + name);
+    execQuery(db, beginImmediate ? "COMMIT" : "RELEASE " + name);
     return result;
   } catch (error) {
-    execQuery(db, "ROLLBACK TO " + name);
-    execQuery(db, "RELEASE " + name);
+    if (beginImmediate) {
+      execQuery(db, "ROLLBACK");
+    } else {
+      execQuery(db, "ROLLBACK TO " + name);
+      execQuery(db, "RELEASE " + name);
+    }
     throw error;
   } finally {
     db.depth--;

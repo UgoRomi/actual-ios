@@ -91,6 +91,15 @@ extension EngineSmoke {
     check(try await dashboard().pages[0].widgets.contains { $0.id == "w-sankey" }, "A flagged widget appears once its flag is on")
     _ = try sql("DELETE FROM preferences WHERE id = 'flags.sankeyReport'")
 
+    // A different device can seed its own default page ID. Only the first
+    // page in web sort order should show widgets from that unknown page.
+    _ = try sql("INSERT INTO dashboard_pages (id, name, sort_order) VALUES ('other', 'Other', -1)")
+    _ = try sql("UPDATE dashboard SET dashboard_page_id = 'remote' WHERE id = 'w-text'")
+    let reordered = try await dashboard().pages
+    check(reordered.map(\.id) == ["other", page.id])
+    check(reordered[0].widgets.map(\.id) == ["w-text"])
+    check(!reordered[1].widgets.contains { $0.id == "w-text" })
+
     // Net worth: every account, by month, over the default six months.
     let netWorthID = widget("net-worth-card")
     guard let netWorth = try await report(netWorthID).netWorth else { throw EngineFailure("Net worth missing") }
