@@ -85,7 +85,7 @@ The app icon is Actual's logo mark, rendered in light, dark, and tinted variants
 
 ## Xcode Cloud and TestFlight
 
-Xcode Cloud runs `ci_scripts/ci_post_clone.sh` before building. It installs Node with Homebrew and clones Actual at the commit in `Engine/upstream.json`. It installs only the packages the engine bundle uses, plus esbuild at the version in Actual's lockfile, then writes `.xcode.env.local`.
+Xcode Cloud runs `ci_scripts/ci_post_clone.sh` before building. It clones Actual at the commit in `Engine/upstream.json`, downloads the Node version from Actual’s `.nvmrc` directly from nodejs.org, and verifies the archive against the published SHA-256 checksum. It installs only the packages the engine bundle uses, plus esbuild at the version in Actual's lockfile, then writes `.xcode.env.local`.
 
 The TestFlight workflow is set up in Xcode under **Integrate › Manage Workflows…**:
 

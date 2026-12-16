@@ -9,15 +9,31 @@ repository="${CI_PRIMARY_REPOSITORY_PATH}"
 actual="${CI_WORKSPACE_PATH}/actual"
 tools="${CI_WORKSPACE_PATH}/engine-tools"
 
-brew install node
-node="$(brew --prefix)/bin/node"
-npm="$(brew --prefix)/bin/npm"
-
 commit="$(plutil -extract commit raw "${repository}/Engine/upstream.json")"
 git init -q "${actual}"
 git -C "${actual}" remote add origin https://github.com/actualbudget/actual.git
 git -C "${actual}" fetch -q --depth 1 origin "${commit}"
 git -C "${actual}" checkout -q FETCH_HEAD
+
+# Use Actual's Node version without depending on Homebrew's bottle cache.
+version="$(cat "${actual}/.nvmrc")"
+case "$(uname -m)" in
+  arm64) arch=arm64 ;;
+  x86_64) arch=x64 ;;
+  *) echo "Unsupported Node architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+dist="https://nodejs.org/dist/${version}"
+archive="node-${version}-darwin-${arch}.tar.gz"
+mkdir -p "${tools}"
+cd "${tools}"
+curl -fsSL --retry 3 "${dist}/${archive}" -o "${archive}"
+curl -fsSL --retry 3 "${dist}/SHASUMS256.txt" -o SHASUMS256.txt
+awk -v file="${archive}" '$2 == file' SHASUMS256.txt | shasum -a 256 -c -
+tar -xzf "${archive}"
+bin="${tools}/${archive%.tar.gz}/bin"
+export PATH="${bin}:${PATH}"
+node="${bin}/node"
+npm="${bin}/npm"
 
 # loot-core's dependencies and peggy; the full monorepo install is ~5x larger.
 cd "${actual}"
