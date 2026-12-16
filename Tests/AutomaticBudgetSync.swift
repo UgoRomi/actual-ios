@@ -56,7 +56,7 @@ private struct RemoteTransaction: Decodable {
         let opening = Task { await model.activate() }
         try await until("launch request") { try await control("state").pendingRequests == 1 }
         try require(model.isBusy && model.isOpeningBudget && !model.hasStarted, "Launch must await sync before enabling the budget")
-        try require(!(await model.perform("budget")), "Editing was allowed during opening sync")
+        try require(!(await model.perform(.budget)), "Editing was allowed during opening sync")
         _ = try await control("release")
         await opening.value
         try require(model.hasStarted && !model.isBusy && !model.isOpeningBudget, "Opening did not finish")
@@ -69,21 +69,21 @@ private struct RemoteTransaction: Decodable {
         print("PASS: launch awaits encrypted budget sync, blocks editing, and shows the latest remote data")
 
         _ = try await control("hold")
-        try require(await model.perform("saveTransaction", arguments: transaction(fixture, amount: -1234)), "First local save failed")
+        try require(await model.perform(.saveTransaction, arguments: transaction(fixture, amount: -1234)), "First local save failed")
         try await until("post-edit request") { try await control("state").pendingRequests == 1 }
         try require(model.isSyncingBudget && !model.isBusy, "Post-edit sync must leave local editing available")
         guard let saved = model.snapshot?.transactions.first(where: { $0.notes == "Automatic sync edit" }) else { throw EngineFailure("Local edit missing") }
         var edited: Bool?
-        Task { edited = await model.perform("saveTransaction", arguments: transaction(fixture, id: saved.id, amount: -2345)) }
+        Task { edited = await model.perform(.saveTransaction, arguments: transaction(fixture, id: saved.id, amount: -2345)) }
         try await until("local save while sync is held", seconds: 3) { edited != nil }
         try require(edited == true, "Second local save failed")
         try require(model.snapshot?.transactions.first { $0.id == saved.id }?.amount == -2345, "Local view did not show the second edit")
-        try require(await model.perform("budget", arguments: ["month": .string("2026-09"), "categoryId": .string(fixture.categoryId), "amount": .number(12345)]), "Allocation save failed")
+        try require(await model.perform(.budget, arguments: ["month": .string("2026-09"), "categoryId": .string(fixture.categoryId), "amount": .number(12345)]), "Allocation save failed")
         var temporary = transaction(fixture, amount: -1)
         temporary["notes"] = .string("Delete automatic fixture")
-        try require(await model.perform("saveTransaction", arguments: temporary), "Temporary transaction save failed")
+        try require(await model.perform(.saveTransaction, arguments: temporary), "Temporary transaction save failed")
         guard let removed = model.snapshot?.transactions.first(where: { $0.notes == "Delete automatic fixture" }) else { throw EngineFailure("Temporary transaction missing") }
-        try require(await model.perform("deleteTransaction", arguments: ["id": .string(removed.id)]), "Delete failed")
+        try require(await model.perform(.deleteTransaction, arguments: ["id": .string(removed.id)]), "Delete failed")
         let duringEdits = try await control("state")
         try require(duringEdits.syncRequests == openedCount + 1 && duringEdits.maxInFlight == 1, "Rapid edits must share the active request")
         _ = try await control("release")
@@ -97,7 +97,7 @@ private struct RemoteTransaction: Decodable {
 
         _ = try await control("offline")
         let lastSuccess = model.lastSyncedAt
-        try require(await model.perform("saveTransaction", arguments: transaction(fixture, id: saved.id, amount: -3456)), "Offline local save failed")
+        try require(await model.perform(.saveTransaction, arguments: transaction(fixture, id: saved.id, amount: -3456)), "Offline local save failed")
         try await until("offline sync failure") { !model.isSyncingBudget }
         try require(model.errorMessage == nil && model.syncErrorMessage != nil, "Sync failure must not be reported as a failed local save")
         try require(model.lastSyncedAt == lastSuccess, "A failed sync changed the success timestamp")
@@ -143,7 +143,7 @@ private struct RemoteTransaction: Decodable {
         model.continueOffline()
         await returning.value
         try require(!model.isBusy && !model.isOpeningBudget && model.isSyncingBudget, "Continue offline must release the budget while sync continues")
-        try require(await model.perform("budget", arguments: ["month": .string("2026-09"), "categoryId": .string(fixture.categoryId), "amount": .number(23456)]), "Editing failed after continuing offline")
+        try require(await model.perform(.budget, arguments: ["month": .string("2026-09"), "categoryId": .string(fixture.categoryId), "amount": .number(23456)]), "Editing failed after continuing offline")
         _ = try await control("release")
         try await until("background sync after continuing offline") { !model.isSyncingBudget }
         try require(model.syncErrorMessage == nil && model.syncStatus == "Synced with server", model.syncErrorMessage ?? model.syncStatus)
@@ -153,20 +153,20 @@ private struct RemoteTransaction: Decodable {
         // Another device edits the note before this device syncs an amount-only edit.
         _ = try await control("offline")
         _ = try await control("remote-notes?id=\(saved.id)")
-        try require(await model.perform("saveTransaction", arguments: transaction(fixture, id: saved.id, amount: -5678)), "Amount edit failed")
+        try require(await model.perform(.saveTransaction, arguments: transaction(fixture, id: saved.id, amount: -5678)), "Amount edit failed")
         try await until("offline sync after amount edit") { !model.isSyncingBudget }
         _ = try await control("online")
-        try require(await model.perform("sync"), "Sync after concurrent edits failed: \(model.syncErrorMessage ?? "none")")
+        try require(await model.perform(.sync), "Sync after concurrent edits failed: \(model.syncErrorMessage ?? "none")")
         let merged = try await remoteTransaction(saved.id)
         try require(merged.amount == -5678 && merged.notes == "Remote note", "A local edit overwrote another device's change: \(merged)")
         try require(model.snapshot?.transactions.first { $0.id == saved.id }?.notes == "Remote note", "Local view missed the remote note")
         print("PASS: edits sync only changed fields and keep another device's concurrent change")
 
         _ = try await control("hold")
-        try require(await model.perform("saveTransaction", arguments: transaction(fixture, id: saved.id, amount: -4567)), "Save before switch failed")
+        try require(await model.perform(.saveTransaction, arguments: transaction(fixture, id: saved.id, amount: -4567)), "Save before switch failed")
         try await until("sync before budget switch") { try await control("state").pendingRequests == 1 }
         var switched: Bool?
-        Task { switched = await model.perform("demo") }
+        Task { switched = await model.perform(.demo) }
         try await until("budget switch waits") { model.isOpeningBudget }
         try require(switched == nil && model.canSyncBudget, "Budget switched while its sync was still active")
         _ = try await control("release")
@@ -174,7 +174,7 @@ private struct RemoteTransaction: Decodable {
         try require(switched == true && !model.canSyncBudget && model.lastSyncedAt == nil, "New budget inherited old sync state")
         let requestCount = try await control("state").syncRequests
         guard let account = model.snapshot?.openAccounts.first else { throw EngineFailure("Demo account missing") }
-        try require(await model.perform("saveTransaction", arguments: ["accountId": .string(account.id), "date": .string("2026-09-24"), "amount": .number(-500), "notes": .string("Local demo edit")]), "Local demo edit failed")
+        try require(await model.perform(.saveTransaction, arguments: ["accountId": .string(account.id), "date": .string("2026-09-24"), "amount": .number(-500), "notes": .string("Local demo edit")]), "Local demo edit failed")
         model.enteredBackground()
         await model.activate()
         try require(!model.isSyncingBudget && model.syncErrorMessage == nil, "Local/demo budget attempted sync")
@@ -204,7 +204,7 @@ private struct RemoteTransaction: Decodable {
         try require(try await control("state").uploadAttempts == attempts + 1, "The due snapshot upload was not attempted")
         try require(try lastUploaded() == "2000-01-01", "A rejected upload advanced the upload date")
         _ = try await control("accept-uploads")
-        try require(await model.perform("sync"), "Sync failed after uploads recovered: \(model.syncErrorMessage ?? "none")")
+        try require(await model.perform(.sync), "Sync failed after uploads recovered: \(model.syncErrorMessage ?? "none")")
         try require(try await control("state").uploadAttempts == attempts + 2, "The snapshot upload was not retried")
         try require(try lastUploaded() != "2000-01-01", "A successful upload did not advance the upload date")
         print("PASS: a rejected snapshot upload does not fail budget sync and retries on the next sync")

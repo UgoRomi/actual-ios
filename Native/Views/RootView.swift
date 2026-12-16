@@ -138,7 +138,7 @@ struct WelcomeView: View {
                         Button { showConnection = true } label: {
                             Text("Connect to your server").foregroundStyle(ActualTheme.onAccent).frame(maxWidth: .infinity).padding(.vertical, 8)
                         }.buttonStyle(.glassProminent)
-                        Button { Task { await model.perform("demo") } } label: {
+                        Button { Task { await model.perform(.demo) } } label: {
                             Text("Explore a demo budget").frame(maxWidth: .infinity).padding(.vertical, 8)
                         }.buttonStyle(.glass)
                         Text("The demo is a separate budget with sample data.")
@@ -194,7 +194,7 @@ struct SyncFooter: View {
                 }
             }
             if let error = model.syncErrorMessage {
-                ErrorNotice(message: error) { Task { await model.perform("sync") } }
+                ErrorNotice(message: error) { Task { await model.perform(.sync) } }
             }
             Label(model.syncStatus, systemImage: model.syncStatus == "Sync needs attention" ? "exclamationmark.icloud" : "internaldrive")
                 .font(.footnote).foregroundStyle(.secondary)

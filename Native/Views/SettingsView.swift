@@ -18,7 +18,7 @@ struct SettingsView: View {
                     if let date = model.lastSyncedAt {
                         LabeledContent("Last synced") { Text(date, format: .dateTime.hour().minute()) }
                     }
-                    Button { Task { await model.perform("sync") } } label: {
+                    Button { Task { await model.perform(.sync) } } label: {
                         HStack { Text("Sync now"); Spacer(); if model.isSyncingBudget { ProgressView() } }
                     }.disabled(model.isBusy || model.isSyncingBudget || !model.canSyncBudget)
                     Button("Connect to a server") { showConnection = true }.disabled(model.isBusy)
@@ -93,7 +93,7 @@ extension SettingsView {
 
     private func save(_ id: String, _ value: String) {
         guard !value.isEmpty else { return }
-        Task { await model.manage("savePreference", ["id": .string(id), "value": .string(value)]) }
+        Task { await model.perform(.savePreference, arguments: ["id": .string(id), "value": .string(value)]) }
     }
 }
 
@@ -169,7 +169,7 @@ struct ConnectionView: View {
                         guard !identifier.isEmpty else { validation = "Enter or choose a budget sync ID."; return }
                         validation = nil
                         Task {
-                            if await model.perform("download", arguments: ["syncId": .string(identifier), "password": .string(budgetPassword)]) { dismiss() }
+                            if await model.perform(.download, arguments: ["syncId": .string(identifier), "password": .string(budgetPassword)]) { dismiss() }
                         }
                     }.disabled(syncID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } header: { Text("Open a budget") } footer: {

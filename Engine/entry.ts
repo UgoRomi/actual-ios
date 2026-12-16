@@ -21,7 +21,7 @@ import { native } from "./native";
 import { uploadSnapshotIfDue } from "./adapters/cloud-storage";
 import { canSyncBank, syncBankAccounts } from "./bank-sync";
 import { budgetAction, categoryAverage, envelopeSummary } from "./budget-actions";
-import { isFavorite, learnsCategories, manage, managementMethods, suggestedPayeeIds } from "./management";
+import { getTags, isFavorite, learnsCategories, manage, managementMethods, suggestedPayeeIds } from "./management";
 import { ruleCommand, ruleReads, rulesList, ruleWrites } from "./rules";
 import { commitImport, prepareImport } from "./importing";
 import { saveSplit } from "./splits";
@@ -232,13 +232,7 @@ async function overview() {
     // Payee pickers list these first, as Actual's "Suggested Payees".
     suggestedPayeeIds: await suggestedPayeeIds(payees),
     // Tags color #tags in notes, as Actual shows them.
-    tags: (await lib.send("tags-get")).map((t) => ({
-      id: t.id,
-      tag: t.tag,
-      color: t.color ?? null,
-      description: t.description ?? null,
-      hidden: Boolean(t.hidden),
-    })),
+    tags: await getTags(),
   };
 }
 // One month of the budget: its summary and visible category groups.

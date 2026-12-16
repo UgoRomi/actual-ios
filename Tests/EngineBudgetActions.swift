@@ -1,9 +1,36 @@
 import Foundation
 
 extension EngineSmoke {
+  private static func checkBudgetHeadlines() {
+    func headline(_ type: BudgetType, _ amount: Int?, projected: Bool = false) -> BudgetHeadline {
+      BudgetMonth(month: "2026-09", budgetType: type, toBudget: type == .envelope ? amount : nil,
+                  saved: type == .tracking ? amount : nil, savedIsProjected: projected,
+                  totalBudgeted: 0, totalSpent: 0, envelope: nil, groups: []).headline
+    }
+    let available = headline(.envelope, 125)
+    precondition(available.state == .surplus && available.title == "Available to budget")
+    precondition(available.hint == "Assign it to categories" && available.widgetTitle == "To Budget")
+    precondition(available.amountText(currency: "") == "+" + Money.formatted(125, currency: ""))
+    let balanced = headline(.envelope, 0)
+    precondition(balanced.state == .balanced && balanced.title == "Fully budgeted" && balanced.hint == nil)
+    precondition(balanced.spokenLabel == "Left to budget:" && balanced.widgetTitle == "To Budget")
+    let deficit = headline(.envelope, -125)
+    precondition(deficit.state == .deficit && deficit.title == "Over budget" && deficit.widgetTitle == "Overbudgeted")
+    precondition(deficit.spokenLabel == "You have budgeted more than you have, by")
+    let past = headline(.tracking, -125)
+    precondition(past.title == "Overspent" && past.widgetTitle == "Saved" && past.spokenLabel == "Saved:")
+    let projected = headline(.tracking, -125, projected: true)
+    precondition(projected.title == "Projected savings" && projected.widgetTitle == projected.title)
+    precondition(projected.spokenLabel == "Projected savings:" && projected.amount == -125)
+    precondition(headline(.tracking, 125).title == "Saved")
+    precondition(headline(.tracking, nil).amount == 0 && headline(.envelope, nil).amount == 0)
+    print("PASS: budget card, widget and spoken headlines for envelope and tracking budgets")
+  }
+
   /// Runs Actual's budget menu actions: month actions, a category's copy and
   /// averages, rollover, and moving money between categories, To Budget, and next month.
   static func budgetActions(data: URL, resources: URL) async throws {
+    checkBudgetHeadlines()
     let engine = try EngineClient(dataDirectory: data, resourceDirectory: resources, useKeychain: false)
     let budget = try await activeBudget(engine)
     let month = BudgetDate.month(Date())

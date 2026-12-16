@@ -59,7 +59,7 @@ struct PayeesView: View {
         .sheet(isPresented: $mergingSelected) {
             MergeTargetPicker(payees: selected, title: "Keep Which Payee?",
                               footer: "The other selected payees’ transactions and rules move to the payee you keep, then they are removed.") { target in
-                let merged = await model.manage("mergePayees", [
+                let merged = await model.perform(.mergePayees, arguments: [
                     "targetId": .string(target.id),
                     "mergeIds": .array(selected.filter { $0.id != target.id }.map { .string($0.id) }),
                 ])
@@ -92,7 +92,7 @@ struct PayeesView: View {
                 get: { learnsCategories },
                 set: { learn in
                     Task {
-                        await model.manage("savePreference", [
+                        await model.perform(.savePreference, arguments: [
                             "id": .string("learn-categories"), "value": .string(learn ? "true" : "false"),
                         ])
                     }
@@ -136,12 +136,12 @@ struct PayeesView: View {
         .contextMenu {
             if !payee.isTransfer {
                 Button(payee.favorite ? "Unfavorite" : "Favorite", systemImage: payee.favorite ? "bookmark.slash" : "bookmark") {
-                    Task { await update("setPayeeFavorite", "favorite", !payee.favorite, [payee]) }
+                    Task { await update(.setPayeeFavorite, "favorite", !payee.favorite, [payee]) }
                 }.disabled(model.isBusy)
                 if learnsCategories {
                     Button(payee.learnCategories ? "Disable Learning" : "Enable Learning",
                            systemImage: payee.learnCategories ? "lightbulb.slash" : "lightbulb") {
-                        Task { await update("setPayeeLearning", "learn", !payee.learnCategories, [payee]) }
+                        Task { await update(.setPayeeLearning, "learn", !payee.learnCategories, [payee]) }
                     }.disabled(model.isBusy)
                 }
             }
@@ -165,13 +165,13 @@ struct PayeesView: View {
             ToolbarItemGroup(placement: .bottomBar) {
                 let allFavorite = !selected.isEmpty && selected.allSatisfy(\.favorite)
                 Button(allFavorite ? "Unfavorite" : "Favorite", systemImage: allFavorite ? "bookmark.slash" : "bookmark") {
-                    Task { await update("setPayeeFavorite", "favorite", !allFavorite, selected) }
+                    Task { await update(.setPayeeFavorite, "favorite", !allFavorite, selected) }
                 }.disabled(selected.isEmpty || model.isBusy)
                 if learnsCategories {
                     let allLearn = !selected.isEmpty && selected.allSatisfy(\.learnCategories)
                     Button(allLearn ? "Disable Learning" : "Enable Learning",
                            systemImage: allLearn ? "lightbulb.slash" : "lightbulb") {
-                        Task { await update("setPayeeLearning", "learn", !allLearn, selected) }
+                        Task { await update(.setPayeeLearning, "learn", !allLearn, selected) }
                     }.disabled(selected.isEmpty || model.isBusy)
                 }
                 Button("Merge", systemImage: "arrow.triangle.merge") { mergingSelected = true }
@@ -193,13 +193,13 @@ struct PayeesView: View {
         else { creatingRule = RuleEditRoute(rule: .new(payeeID: payee.id)) }
     }
 
-    private func update(_ method: String, _ key: String, _ value: Bool, _ targets: [ManagedPayee]) async {
-        await model.manage(method, ["ids": .array(targets.map { .string($0.id) }), key: .bool(value)])
+    private func update(_ method: EngineOperation, _ key: String, _ value: Bool, _ targets: [ManagedPayee]) async {
+        await model.perform(method, arguments: ["ids": .array(targets.map { .string($0.id) }), key: .bool(value)])
     }
 
     @discardableResult
     private func delete(_ targets: [ManagedPayee]) async -> Bool {
-        await model.manage("deletePayees", ["ids": .array(targets.map { .string($0.id) })])
+        await model.perform(.deletePayees, arguments: ["ids": .array(targets.map { .string($0.id) })])
     }
 
     private func endSelecting() {
@@ -276,7 +276,7 @@ private struct PayeeDetail: View {
                     Section {
                         Toggle("Favorite", isOn: Binding(
                             get: { payee.favorite },
-                            set: { favorite in Task { await set("setPayeeFavorite", "favorite", favorite) } }))
+                            set: { favorite in Task { await set(.setPayeeFavorite, "favorite", favorite) } }))
                     } footer: {
                         Text("Favorites are suggested first when you choose a payee.")
                     }
@@ -285,7 +285,7 @@ private struct PayeeDetail: View {
                         Section {
                             Toggle("Learn Categories", isOn: Binding(
                                 get: { payee.learnCategories },
-                                set: { learn in Task { await set("setPayeeLearning", "learn", learn) } }))
+                                set: { learn in Task { await set(.setPayeeLearning, "learn", learn) } }))
                         } footer: {
                             Text("Categorizing this payee’s transactions updates the rule that sets its category.")
                         }
@@ -323,14 +323,14 @@ private struct PayeeDetail: View {
         .sheet(item: $creatingRule) { route in RuleEditor(rule: route.rule) }
         .sheet(isPresented: $renaming) {
             NameSheet(title: "Rename Payee", initial: payee?.name ?? "") { name in
-                let renamed = await model.manage("renamePayee", ["id": .string(payeeID), "name": .string(name)])
+                let renamed = await model.perform(.renamePayee, arguments: ["id": .string(payeeID), "name": .string(name)])
                 if renamed { await reload() }
                 return renamed
             }
         }
         .sheet(isPresented: $merging) {
             MergeTargetPicker(payees: payees.filter { $0.id != payeeID && !$0.isTransfer }) { target in
-                let merged = await model.manage("mergePayees", [
+                let merged = await model.perform(.mergePayees, arguments: [
                     "targetId": .string(target.id), "mergeIds": .array([.string(payeeID)]),
                 ])
                 if merged { await reload(); dismiss() }
@@ -340,14 +340,14 @@ private struct PayeeDetail: View {
         .confirmationDialog("Delete \(payee?.name ?? "this payee")?", isPresented: $confirmsDelete, titleVisibility: .visible) {
             Button("Delete Payee", role: .destructive) {
                 Task {
-                    if await model.manage("deletePayees", ["ids": .array([.string(payeeID)])]) { await reload(); dismiss() }
+                    if await model.perform(.deletePayees, arguments: ["ids": .array([.string(payeeID)])]) { await reload(); dismiss() }
                 }
             }
         }
     }
 
-    private func set(_ method: String, _ key: String, _ value: Bool) async {
-        if await model.manage(method, ["ids": .array([.string(payeeID)]), key: .bool(value)]) { await reload() }
+    private func set(_ method: EngineOperation, _ key: String, _ value: Bool) async {
+        if await model.perform(method, arguments: ["ids": .array([.string(payeeID)]), key: .bool(value)]) { await reload() }
     }
 }
 

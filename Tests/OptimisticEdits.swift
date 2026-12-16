@@ -8,20 +8,20 @@ import Foundation
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("optimistic-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         let model = AppModel(engine: try EngineClient(dataDirectory: directory, resourceDirectory: resources, useKeychain: false))
-        try require(await model.perform("demo"), "The demo budget did not open")
+        try require(await model.perform(.demo), "The demo budget did not open")
         guard let account = model.overview?.openAccounts.first else { throw EngineFailure("No demo account") }
         let rows = model.transactions.filter { $0.accountId == account.id && $0.canEdit && !$0.isReconciled && !$0.isTransfer }
         guard rows.count >= 2 else { throw EngineFailure("Too few demo transactions") }
 
         // Clearing shows at once, before the engine has saved it, and the app stays usable.
         let first = rows[0], second = rows[1]
-        let clearing = Task { await model.edit("setCleared", arguments: ["id": .string(first.id), "cleared": .bool(!first.cleared)],
+        let clearing = Task { await model.edit(.setCleared, arguments: ["id": .string(first.id), "cleared": .bool(!first.cleared)],
                                                showing: .setCleared(id: first.id, cleared: !first.cleared)) }
         try await until("The cleared change should show") { shown(model, first.id)?.cleared == !first.cleared }
         try require(model.syncStatus != "Saved on this device", "The change showed only after the engine saved it")
         try require(!model.isBusy, "An edit should not block the app")
         // A second edit while the first is saving.
-        let secondClearing = Task { await model.edit("setCleared", arguments: ["id": .string(second.id), "cleared": .bool(!second.cleared)],
+        let secondClearing = Task { await model.edit(.setCleared, arguments: ["id": .string(second.id), "cleared": .bool(!second.cleared)],
                                                      showing: .setCleared(id: second.id, cleared: !second.cleared)) }
         let (cleared, clearedSecond) = (await clearing.value, await secondClearing.value)
         try require(cleared && clearedSecond, "Clearing failed: \(model.errorMessage ?? "")")
@@ -35,7 +35,7 @@ import Foundation
                                 categoryId: nil, categoryName: "Uncategorized", amount: -4321, notes: "Shown first",
                                 cleared: false, isParent: false, isChild: false, isTransfer: false, reconciled: false)
         let balance = model.overview?.accounts.first { $0.id == account.id }?.balance ?? 0
-        let adding = Task { await model.edit("saveTransaction", arguments: [
+        let adding = Task { await model.edit(.saveTransaction, arguments: [
             "newId": .string(id), "accountId": .string(account.id), "date": .string(draft.date),
             "amount": .number(-4321), "notes": .string("Shown first"), "cleared": .bool(false), "payeeName": .string("Optimistic café"),
         ], showing: .save(draft)) }
@@ -47,7 +47,8 @@ import Foundation
         print("PASS: a new transaction shows at once and keeps its ID")
 
         // Deleting shows at once.
-        let deleting = Task { await model.edit("deleteTransaction", arguments: ["id": .string(id)], showing: .delete(id: id)) }
+        guard let savedTransaction = shown(model, id) else { throw EngineFailure("Missing saved transaction") }
+        let deleting = Task { await model.deleteTransaction(savedTransaction) }
         try await until("The deletion should show") { shown(model, id) == nil }
         let deleted = await deleting.value
         try require(deleted && shown(model, id) == nil, "Deleting failed: \(model.errorMessage ?? "")")
@@ -63,7 +64,7 @@ import Foundation
         var categorized = transactionCopy(draft, id: spent)
         categorized.date = day
         categorized.categoryId = food.id
-        try require(await model.edit("saveTransaction", arguments: [
+        try require(await model.edit(.saveTransaction, arguments: [
             "newId": .string(spent), "accountId": .string(account.id), "date": .string(day),
             "amount": .number(-2500), "categoryId": .string(food.id),
         ], showing: .save(categorized)), "Saving failed: \(model.errorMessage ?? "")")
@@ -71,7 +72,7 @@ import Foundation
             CategoryBalanceChange(id: food.id, name: food.name, before: food.balance, after: food.balance - 2500),
         ], "The category's balance change should show: \(String(describing: model.balanceFeedback))")
         let foodBalance = food.balance - 2500
-        try require(await model.edit("saveSplit", arguments: [
+        try require(await model.edit(.saveSplit, arguments: [
             "id": .string(spent), "accountId": .string(account.id), "date": .string(day), "amount": .number(-2500),
             "splits": .array([
                 .object(["amount": .number(-1000), "categoryId": .string(food.id)]),
@@ -83,17 +84,17 @@ import Foundation
             CategoryBalanceChange(id: other.id, name: other.name, before: other.balance, after: other.balance - 1500),
         ], "Each split category's balance change should show: \(String(describing: model.balanceFeedback))")
         model.balanceFeedback = nil
-        _ = await model.edit("setCleared", arguments: ["id": .string(spent), "cleared": .bool(true)],
+        _ = await model.edit(.setCleared, arguments: ["id": .string(spent), "cleared": .bool(true)],
                              showing: .setCleared(id: spent, cleared: true))
         try require(model.balanceFeedback == nil, "Clearing should not show balance changes")
-        try require(await model.edit("deleteTransaction", arguments: ["id": .string(spent)], showing: .delete(id: spent)),
+        try require(await model.edit(.deleteTransaction, arguments: ["id": .string(spent)], showing: .delete(id: spent)),
                     "Deleting failed: \(model.errorMessage ?? "")")
         print("PASS: saving shows each category's balance before and after")
 
         // A rejected edit is undone and explained.
         var invalid = draft
         invalid.date = "not a date"
-        let rejected = await model.edit("saveTransaction", arguments: [
+        let rejected = await model.edit(.saveTransaction, arguments: [
             "newId": .string(UUID().uuidString.lowercased()), "accountId": .string(account.id), "date": .string(invalid.date), "amount": .number(-1),
         ], showing: .save(transactionCopy(invalid, id: "rejected")))
         try require(!rejected && shown(model, "rejected") == nil, "A rejected edit should be undone")

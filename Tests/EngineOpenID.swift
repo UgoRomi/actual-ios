@@ -65,11 +65,11 @@ private final class ManualRedirects: NSObject, URLSessionTaskDelegate, @unchecke
     print("PASS: the server returns the OpenID session to the app, which lists the new owner's budgets")
 
     let downloaded = await model.perform(
-      "download",
+      .download,
       arguments: ["syncId": .string(fixture.syncId), "password": .string(fixture.encryptionPassword)])
     precondition(downloaded, model.errorMessage ?? "")
     precondition(model.overview?.accounts.first { $0.id == fixture.accountId }?.balance == 100000)
-    let synced = await model.perform("sync")
+    let synced = await model.perform(.sync)
     precondition(synced, model.syncErrorMessage ?? "")
     print("PASS: the OpenID session downloads and syncs the encrypted budget")
 

@@ -134,27 +134,23 @@ struct TransactionsView: View {
         .confirmationDialog("Delete this transaction?", isPresented: $deleting.isPresent, titleVisibility: .visible,
                             presenting: deleting) { transaction in
             Button("Delete transaction", role: .destructive) {
-                let arguments: [String: JSONValue] = [
-                    "id": .string(transaction.id), "allowReconciled": .bool(transaction.isReconciled),
-                    "allowReconciledTransfer": .bool(transaction.transferReconciled == true),
-                ]
-                Task { await model.edit("deleteTransaction", arguments: arguments, showing: .delete(id: transaction.id)) }
+                Task { await model.deleteTransaction(transaction) }
             }
             Button("Cancel", role: .cancel) { }
         } message: { transaction in Text(transaction.deleteMessage) }
         // Actual's scheduled transaction menu.
         .confirmationDialog(selectedScheduled?.title ?? "", isPresented: $selectedScheduled.isPresent,
                             titleVisibility: .visible, presenting: selectedScheduled) { scheduled in
-            let id: [String: JSONValue] = ["id": .string(scheduled.scheduleId)]
-            Button("Post Transaction") { Task { await model.manage("postSchedule", id) } }
+            let id = scheduled.scheduleId
+            Button("Post Transaction") { Task { await model.scheduleAction(.post(today: false), id: id) } }
             Button("Post Transaction Today") {
-                Task { await model.manage("postSchedule", id.merging(["today": .bool(true)]) { $1 }) }
+                Task { await model.scheduleAction(.post(today: true), id: id) }
             }
             if scheduled.recurring {
-                Button("Skip Next Scheduled Date") { Task { await model.manage("skipSchedule", id) } }
+                Button("Skip Next Scheduled Date") { Task { await model.scheduleAction(.skip, id: id) } }
             } else {
                 Button("Mark as Completed") {
-                    Task { await model.manage("completeSchedule", id.merging(["completed": .bool(true)]) { $1 }) }
+                    Task { await model.scheduleAction(.complete(true), id: id) }
                 }
             }
             Button("Cancel", role: .cancel) { }
@@ -183,7 +179,7 @@ struct TransactionsView: View {
         .sheet(isPresented: $renaming) {
             if let account {
                 NameSheet(title: "Rename Account", initial: account.name) { name in
-                    await model.manage("updateAccount", ["id": .string(account.id), "name": .string(name)])
+                    await model.perform(.updateAccount, arguments: ["id": .string(account.id), "name": .string(name)])
                 }
             }
         }
@@ -203,7 +199,7 @@ struct TransactionsView: View {
                 Button("View Schedule", systemImage: "calendar") { viewSchedule(scheduleID) }
                 Button("Unlink Schedule", systemImage: "link.badge.minus") {
                     Task {
-                        await model.manage("linkScheduleTransactions", [
+                        await model.perform(.linkScheduleTransactions, arguments: [
                             "id": .string(scheduleID), "transactionIds": .array([.string(transaction.id)]),
                             "link": .bool(false),
                         ])
@@ -265,7 +261,7 @@ struct TransactionsView: View {
             }
             if account?.closed == true {
                 Button("Reopen Account", systemImage: "arrow.uturn.backward") {
-                    if let accountID { Task { await model.manage("reopenAccount", ["id": .string(accountID)]) } }
+                    if let accountID { Task { await model.perform(.reopenAccount, arguments: ["id": .string(accountID)]) } }
                 }
             } else {
                 Button("Close Account", systemImage: "archivebox", role: .destructive) { closing = true }
@@ -319,24 +315,21 @@ struct ScheduledTransactionRow: View {
         } detail: {
             Text(scheduled.categoryName ?? "")
         } notes: {
-            HStack(spacing: 6) { ScheduleStatusBadge(status: scheduled.shownStatus); Text(BudgetDate.display(scheduled.date)) }
-        } amount: { amount } stacked: {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(scheduled.title).font(.body.weight(.medium)).foregroundStyle(.primary)
-                    HStack(spacing: 6) {
-                        ScheduleStatusBadge(status: scheduled.shownStatus)
-                        Text(BudgetDate.display(scheduled.date))
-                        if let category = scheduled.categoryName { Text("· \(category)") }
-                    }.font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                amount
-            }.padding(.vertical, 6)
+            statusLine(includeCategory: false)
+        } amount: { amount } compactDetails: {
+            statusLine(includeCategory: true).font(.caption).foregroundStyle(.secondary)
         }
-        .contentShape(Rectangle())
+            .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
             .accessibilityHint("Post or skip this scheduled transaction")
+    }
+
+    private func statusLine(includeCategory: Bool) -> some View {
+        HStack(spacing: 6) {
+            ScheduleStatusBadge(status: scheduled.shownStatus)
+            Text(BudgetDate.display(scheduled.date))
+            if includeCategory, let category = scheduled.categoryName { Text("· \(category)") }
+        }
     }
 }
 
@@ -348,18 +341,11 @@ struct TransactionRow: View {
     var body: some View {
         let title = Text(transaction.title).font(.body.weight(.medium)).foregroundStyle(.primary)
         let amount = MoneyText.transaction(transaction.amount, currency: currency).font(.body.weight(.semibold))
-        RegisterColumns { title } detail: { detail } notes: { notes } amount: { amount } stacked: {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
-                    title
-                    detail.font(.caption).foregroundStyle(.secondary)
-                    notes.font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                amount
-            }.padding(.vertical, 6)
+        RegisterColumns { title } detail: { detail } notes: { notes } amount: { amount } compactDetails: {
+            detail.font(.caption).foregroundStyle(.secondary)
+            notes.font(.caption).foregroundStyle(.secondary)
         }
-        .contentShape(Rectangle())
+            .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
     }
 
@@ -386,14 +372,26 @@ struct TransactionRow: View {
 
 /// A register row on one line where there is room, in columns as Actual's desktop register lists them:
 /// title, category or other detail, notes, and amount. Otherwise, its stacked layout.
-struct RegisterColumns<Title: View, Detail: View, Notes: View, Amount: View, Stacked: View>: View {
+struct RegisterColumns<Title: View, Detail: View, Notes: View, Amount: View, CompactDetails: View>: View {
+    var compactPadding: CGFloat = 6
     @ViewBuilder var title: Title
     @ViewBuilder var detail: Detail
     @ViewBuilder var notes: Notes
     @ViewBuilder var amount: Amount
-    @ViewBuilder var stacked: Stacked
+    @ViewBuilder var compactDetails: CompactDetails
     @ScaledMetric(relativeTo: .subheadline) private var detailWidth: CGFloat = 200
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var stacked: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                title
+                compactDetails
+            }
+            Spacer(minLength: 8)
+            amount
+        }.padding(.vertical, compactPadding)
+    }
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize { stacked } else {

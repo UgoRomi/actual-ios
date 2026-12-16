@@ -19,6 +19,67 @@ struct Schedule: Decodable, Identifiable, Sendable {
     let status: Status
 }
 
+enum ScheduleAction {
+    case post(today: Bool)
+    case skip
+    case complete(Bool)
+    case delete
+
+    func request(id: String) -> (operation: EngineOperation, arguments: [String: JSONValue]) {
+        let arguments: [String: JSONValue] = ["id": .string(id)]
+        switch self {
+        case .post(today: false): return (.postSchedule, arguments)
+        case .post(today: true): return (.postSchedule, ["id": .string(id), "today": .bool(true)])
+        case .skip: return (.skipSchedule, arguments)
+        case .complete(let completed): return (.completeSchedule, ["id": .string(id), "completed": .bool(completed)])
+        case .delete: return (.deleteSchedule, arguments)
+        }
+    }
+}
+
+extension Schedule.Status {
+    var label: String {
+        switch self {
+        case .completed: "Completed"
+        case .paid: "Paid"
+        case .due: "Due"
+        case .upcoming: "Upcoming"
+        case .missed: "Missed"
+        case .scheduled: "Scheduled"
+        }
+    }
+}
+
+extension Schedule {
+    static func filtered(_ schedules: [Schedule], search: String, overview: BudgetOverview?, currency: String,
+                         includeCompleted: Bool, searchStatus: Bool) -> [Schedule] {
+        schedules.filter { schedule in
+            guard includeCompleted || !schedule.completed else { return false }
+            guard !search.isEmpty else { return true }
+            return [schedule.name, schedule.payeeName(in: overview), schedule.accountName(in: overview),
+                    schedule.amountText(currency: currency), searchStatus ? schedule.status.label : nil]
+                .compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(search) }
+        }.sorted { ($0.nextDate ?? "9999") < ($1.nextDate ?? "9999") }
+    }
+
+    func payeeName(in overview: BudgetOverview?) -> String? {
+        payeeId.flatMap { id in overview?.payees.first { $0.id == id }?.name }
+    }
+    func accountName(in overview: BudgetOverview?) -> String? {
+        accountId.flatMap { id in overview?.accounts.first { $0.id == id }?.name }
+    }
+    /// As Actual's schedules list: "~" for approximate, "+" for income, payments without a sign.
+    func amountText(currency: String) -> String {
+        func signed(_ value: Int) -> String {
+            (value > 0 ? "+" : "") + Money.formatted(abs(value), currency: currency)
+        }
+        switch amount {
+        case .exact(let value): return (amountOp == .isapprox ? "~" : "") + signed(value)
+        case .range(let low, let high): return "\(signed(low)) to \(signed(high))"
+        }
+    }
+}
+
 /// Transactions linked to a schedule, and unlinked ones its conditions match.
 struct ScheduleTransactions: Decodable, Sendable {
     struct Item: Decodable, Identifiable, Sendable {

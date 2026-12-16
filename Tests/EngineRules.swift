@@ -18,6 +18,17 @@ extension EngineSmoke {
       check(failed, "\(method) should have failed", line: line)
     }
 
+    // Keep compatible selections, reset incompatible ones, and clear valueless conditions.
+    var selected = RuleItem.condition(field: "account", op: "oneOf")
+    selected.raw["value"] = .array([.string("a")])
+    check(selected.changing(op: "notOneOf").value == selected.value)
+    check(selected.changing(op: "onBudget").value == .null)
+    check(selected.changing(op: "offBudget").changing(op: "oneOf").value == .array([]))
+    check(RuleItem.condition(field: "account", op: "matches").value == .string(""))
+    let range = RuleItem.condition(field: "amount", op: "isbetween")
+    check(range.value == .object(["num1": .number(0), "num2": .number(0)]))
+    check(range.changing(op: "gt").value == .number(0))
+
     // The demo's rules decode, and each has a description; schedule rules are marked.
     let existing = try await list()
     let describer = RuleDescriber(payees: [:], accounts: [:], categories: [:], currency: "")

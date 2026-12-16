@@ -159,13 +159,33 @@ struct RuleItem: Decodable, Sendable, Equatable, Identifiable {
         return item
     }
 
+    enum ValueKind {
+        case single, multiple, range, empty
+
+        init(_ op: String) {
+            switch op {
+            case "oneOf", "notOneOf": self = .multiple
+            case "isbetween": self = .range
+            case "onBudget", "offBudget": self = .empty
+            default: self = .single
+            }
+        }
+    }
+
+    var valueKind: ValueKind { ValueKind(op) }
+
+    static func matchesText(_ op: String) -> Bool {
+        ["contains", "doesNotContain", "matches"].contains(op)
+    }
+
     static func defaultValue(field: String, op: String) -> JSONValue {
-        if ["oneOf", "notOneOf"].contains(op) { return .array([]) }
-        if ["onBudget", "offBudget"].contains(op) { return .null }
+        let kind = ValueKind(op)
+        if kind == .multiple { return .array([]) }
+        if kind == .empty { return .null }
         // As Actual's editor starts a condition, with nothing chosen, which its validation reports.
-        if op != "set", type(of: field) == "id", !["contains", "doesNotContain", "matches"].contains(op) { return .null }
+        if op != "set", type(of: field) == "id", !matchesText(op) { return .null }
         switch type(of: field) {
-        case "number": return op == "isbetween" ? .object(["num1": .number(0), "num2": .number(0)]) : .number(0)
+        case "number": return kind == .range ? .object(["num1": .number(0), "num2": .number(0)]) : .number(0)
         case "boolean": return .bool(false)
         case "date": return .string(BudgetDate.day(Date()))
         default: return .string("")
@@ -181,9 +201,7 @@ struct RuleItem: Decodable, Sendable, Equatable, Identifiable {
         item.raw["field"] = .string(field)
         item.raw["op"] = .string(op)
         item.raw["type"] = .string(Self.type(of: field))
-        let multi = ["oneOf", "notOneOf"], empty = ["onBudget", "offBudget"]
-        if field != self.field || multi.contains(op) != multi.contains(self.op)
-            || (op == "isbetween") != (self.op == "isbetween") || empty.contains(op) || empty.contains(self.op) {
+        if field != self.field || item.valueKind != valueKind || valueKind == .empty {
             item.raw["value"] = Self.defaultValue(field: field, op: op)
         }
         // Inflow and outflow apply to amount conditions only.
@@ -307,7 +325,7 @@ struct RuleDescriber {
     func condition(_ item: RuleItem) -> String {
         let op = Self.opNames[item.op] ?? item.op
         let field = Self.fieldName(item.field, options: item.options)
-        return ["onBudget", "offBudget"].contains(item.op) ? "\(field) \(op)" : "\(field) \(op) \(value(item.value, field: item.field))"
+        return item.valueKind == .empty ? "\(field) \(op)" : "\(field) \(op) \(value(item.value, field: item.field))"
     }
 
     func action(_ item: RuleItem) -> String {

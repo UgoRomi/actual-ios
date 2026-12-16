@@ -213,13 +213,7 @@ export async function manage(method: string, args: Obj): Promise<unknown> {
       return {};
     }
     case "tags":
-      return (await lib.send("tags-get")).map((t) => ({
-        id: t.id,
-        tag: t.tag,
-        color: t.color ?? null,
-        description: t.description ?? null,
-        hidden: Boolean(t.hidden),
-      }));
+      return getTags();
     case "discoverTags":
       // As Actual's "Find existing tags": add a tag for every #tag already in notes.
       await lib.send("tags-discover");
@@ -318,6 +312,16 @@ function tagColor(value: unknown): string | null {
   if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new Error("Choose a valid color.");
   return color;
 }
+export async function getTags() {
+  return (await lib.send("tags-get")).map((t) => ({
+    id: t.id,
+    tag: t.tag,
+    color: t.color ?? null,
+    description: t.description ?? null,
+    hidden: Boolean(t.hidden),
+  }));
+}
+
 async function findTag(id: unknown) {
   const tag = (await lib.send("tags-get")).find((t) => t.id === id);
   if (!tag) throw new Error("This tag no longer exists.");

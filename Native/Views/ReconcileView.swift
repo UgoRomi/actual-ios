@@ -104,7 +104,7 @@ struct ClearedToggle: View {
             else {
                 let cleared = !transaction.cleared
                 Task {
-                    await model.edit("setCleared", arguments: ["id": .string(transaction.id), "cleared": .bool(cleared)],
+                    await model.edit(.setCleared, arguments: ["id": .string(transaction.id), "cleared": .bool(cleared)],
                                      showing: .setCleared(id: transaction.id, cleared: cleared))
                 }
             }
@@ -122,7 +122,7 @@ struct ClearedToggle: View {
         .confirmationDialog("Unlock this transaction?", isPresented: $confirmsUnlock, titleVisibility: .visible) {
             Button("Unlock transaction") {
                 Task {
-                    await model.edit("unlockTransaction", arguments: ["id": .string(transaction.id)],
+                    await model.edit(.unlockTransaction, arguments: ["id": .string(transaction.id)],
                                      showing: .unlock(id: transaction.id))
                 }
             }

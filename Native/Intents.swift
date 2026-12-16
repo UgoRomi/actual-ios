@@ -84,7 +84,7 @@ struct AddTransactionIntent: AppIntent {
         if let match = model.overview?.payees.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
             arguments["payeeId"] = .string(match.id)
         } else if !name.isEmpty { arguments["payeeName"] = .string(name) }
-        guard await model.perform("saveTransaction", arguments: arguments) else {
+        guard await model.perform(.saveTransaction, arguments: arguments) else {
             throw IntentError.notSaved(model.errorMessage ?? "")
         }
         let formatted = Money.formatted(cents, currency: model.currency)
@@ -102,13 +102,10 @@ struct BudgetLeftIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
         let model = try await IntentSupport.openBudget()
         guard let budget = model.budget else { throw IntentError.noBudget }
-        let amount = budget.headlineAmount
-        let label = switch budget.budgetType {
-        case .envelope: amount < 0 ? "You have budgeted more than you have, by" : "Left to budget:"
-        case .tracking: budget.savedIsProjected ? "Projected savings:" : "Saved:"
-        }
+        let headline = budget.headline
+        let amount = headline.amount
         let formatted = Money.formatted(abs(amount), currency: model.currency)
-        return .result(value: Money.formatted(amount, currency: model.currency), dialog: "\(label) \(formatted).")
+        return .result(value: Money.formatted(amount, currency: model.currency), dialog: "\(headline.spokenLabel) \(formatted).")
     }
 }
 

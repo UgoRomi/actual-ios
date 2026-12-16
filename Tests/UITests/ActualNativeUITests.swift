@@ -242,9 +242,13 @@ final class ActualNativeUITests: XCTestCase {
         let categorySearch = app.searchFields.firstMatch
         categorySearch.tap()
         categorySearch.typeText("Food")
-        let food = app.buttons["Food"].firstMatch
+        // The picker includes the balance after the category name when available.
+        func categoryChoice(_ name: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")).firstMatch
+        }
+        let food = categoryChoice("Food")
         XCTAssertTrue(food.waitForExistence(timeout: 5), "Category search should find Food")
-        XCTAssertFalse(app.buttons["Restaurants"].exists, "Category search should hide other categories")
+        XCTAssertFalse(categoryChoice("Restaurants").exists, "Category search should hide other categories")
         capture("07-category-search")
         food.tap()
         XCTAssertTrue(app.navigationBars["New transaction"].waitForExistence(timeout: 10))
@@ -310,9 +314,12 @@ final class ActualNativeUITests: XCTestCase {
         let source = app.textViews.firstMatch
         XCTAssertTrue(source.waitForExistence(timeout: 10), "Source should show the targets as text")
         XCTAssertTrue((source.value as? String)?.contains("#template-1 100 repeat every 1 months") == true, "\(source.value ?? "")")
-        // Below the text, so typing continues at the end.
-        source.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap()
+        // Focusing the editor can expand the sheet. Use its new frame to tap after the wrapped template.
+        let template = source.value as? String
+        source.tap()
+        source.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.7)).tap()
         source.typeText("\n#goal 500")
+        XCTAssertEqual(source.value as? String, template.map { $0 + "\n#goal 500" })
         let goal = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Long-term goal of")).firstMatch
         XCTAssertTrue(goal.waitForExistence(timeout: 10), "Source should read the new goal")
         capture("targets-source")
@@ -420,6 +427,14 @@ final class ActualNativeUITests: XCTestCase {
         name(category)
         app.buttons["Add"].tap()
         capture("manage-group")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(wait(forAbsence: app.navigationBars[group]))
+
+        // The context menu should reopen the same editor with its controls populated.
+        options.press(forDuration: 1)
+        app.buttons["Edit Group"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars[group].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Add Category"].exists)
         app.buttons["Done"].tap()
 
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", category)).firstMatch
@@ -1387,12 +1402,18 @@ final class ActualNativeUITests: XCTestCase {
             XCUIDevice.shared.orientation = orientation
             let suffix = orientation == .portrait ? "portrait" : "landscape"
             for section in ["Budget", "Accounts", "Transactions", "Schedules", "Reports"] {
-                // A tab bar item, or the sidebar's.
-                let tab = [app.tabBars.buttons[section], app.cells.containing(.staticText, identifier: section).firstMatch]
-                    .first { $0.exists } ?? app.buttons[section].firstMatch
+                // After rotation the floating tab bar may be paged past the desired section.
+                let sidebarItem = app.cells.containing(.staticText, identifier: section).firstMatch
+                let toggle = app.buttons["ToggleSideBar"].firstMatch
+                if !sidebarItem.exists && toggle.exists {
+                    toggle.tap()
+                }
+                let tab = [sidebarItem, app.tabBars.buttons[section]].first { $0.exists }
+                    ?? app.buttons[section].firstMatch
                 if !tab.waitForExistence(timeout: 10) { capture("ipad-missing-tab"); print(app.debugDescription) }
                 XCTAssertTrue(tab.exists, "\(section) should be reachable")
                 tab.tap()
+                XCTAssertTrue(app.navigationBars[section].waitForExistence(timeout: 10), "Expected \(section) before capture")
                 sleep(2)
                 capture("ipad-\(section.lowercased())-\(suffix)")
             }

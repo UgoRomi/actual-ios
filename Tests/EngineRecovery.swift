@@ -6,6 +6,7 @@ import Foundation
     let data = FileManager.default.temporaryDirectory.appendingPathComponent(
       "native-review-resolution-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: data) }
+    verifyOperationMetadata()
     try cleanupProbe(data: data.appendingPathComponent("cleanup"))
     let budgetData = data.appendingPathComponent("budget")
     try await createFixture(data: budgetData)
@@ -17,6 +18,24 @@ import Foundation
     )
     try await verifyAcknowledgement(data: budgetData)
   }
+  static func verifyOperationMetadata() {
+    func operations(_ effect: EngineOperation.Effect) -> Set<EngineOperation> {
+      Set(EngineOperation.allCases.filter { $0.effect == effect })
+    }
+    precondition(operations(.switchBudget) == [.demo, .open, .download])
+    precondition(operations(.sync) == [.sync])
+    for operation in operations(.edit) {
+      let expected: Set<BudgetPart> = switch operation {
+      case .saveReportWidget: []
+      case .setCleared, .unlockTransaction, .finishReconciliation: [.register, .overview]
+      case .budget, .budgetAction, .saveTargets, .applyTargets: [.month]
+      default: [.register, .overview, .month]
+      }
+      precondition(operation.reloadParts == expected, "Unexpected refresh for \(operation)")
+    }
+    print("PASS: budget switching, sync and edit refresh scopes")
+  }
+
   /// After review, the user may keep using the budget, as Actual allows.
   /// Changes waiting for a newer app version stay blocked.
   static func verifyAcknowledgement(data: URL) async throws {
@@ -125,10 +144,10 @@ import Foundation
     guard snapshot.syncWarning?.contains("could not be applied") == true else {
       throw EngineFailure("Unexpected warning: \(snapshot.syncWarning ?? "nil")")
     }
-    for method in [
-      "saveTransaction", "setCleared", "unlockTransaction", "createReconciliationTransaction",
-      "finishReconciliation",
-    ] {
+    // Exercise the real bridge guard for every Swift write and sync method.
+    // Bank refresh has a separate path because it may partially succeed.
+    let protected = EngineOperation.allCases.filter { $0.effect != .switchBudget }
+    for method in protected.map(\.rawValue) + ["syncAccounts"] {
       var blocked = false
       do { _ = try await engine.call(method) } catch {
         blocked = error.localizedDescription.contains("could not be applied")

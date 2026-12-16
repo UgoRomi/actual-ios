@@ -13,7 +13,18 @@
 		081A59EF9A79FBC45265C273 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 203FCBAC6256D607C727A9CE /* WidgetSnapshot.swift */; };
 		095DE5EF907D462DBD3537A9 /* Native/Views/ManageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B5E55D034124E4FA7708A32 /* Native/Views/ManageViews.swift */; };
 		098355D42E8947DDB81495CD /* Native/Views/ReportDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2465D96E6AC740AD9BCDF926 /* Native/Views/ReportDetails.swift */; };
-		0AED486DC5028236E648FC8C /* Native/Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66177DE593ACD3F7FBE818F7 /* Native/Models.swift */; };
+		75929E0F580D4E95A776FE29 /* Native/AppModel+Features.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89013660C513C57C271CB8D2 /* Native/AppModel+Features.swift */; };
+		BC7EEE9A59EBBB698BC2733B /* Native/Models/Budget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45B9F3541E8BF557B510BF67 /* Native/Models/Budget.swift */; };
+		C0F8117C4FDB542D28D041DC /* Native/Models/EngineOperation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF2616219E2E8BDB8BD94C4 /* Native/Models/EngineOperation.swift */; };
+		33849234D3B6F259DF6B69C8 /* Native/Models/Formatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF55FE3C401858C098620872 /* Native/Models/Formatting.swift */; };
+		7394FDB672CF32E7E09E236A /* Native/Models/Transactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B49836BAB962A3FB4BFD190 /* Native/Models/Transactions.swift */; };
+		F79DD16924C7188165CB11EB /* Native/Views/BudgetEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E36CFE2BE89A4AB6E4A78B /* Native/Views/BudgetEditor.swift */; };
+		45B806D806AAB87A79C3C65A /* Native/Views/RuleEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA8860C29F324A722A7B0C6 /* Native/Views/RuleEditor.swift */; };
+		DE36E97B1C9F32F3E463D09A /* Native/Views/RuleFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7615930AFC445798771B878F /* Native/Views/RuleFields.swift */; };
+		06863BAC47D98926AB0B7F11 /* Native/Views/ScheduleEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F1B5CCB17E31254F3AD9B13 /* Native/Views/ScheduleEditor.swift */; };
+		5439CA1A32C0D325309B0931 /* Native/Views/TargetDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = C49802ABCBA8EE6EE2A0138B /* Native/Views/TargetDetail.swift */; };
+		CCF6417F5C3A0138A6757C4D /* Native/Views/TransactionPickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 914E29413B4752F90F8DB612 /* Native/Views/TransactionPickers.swift */; };
+		0AED486DC5028236E648FC8C /* Native/Models/Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66177DE593ACD3F7FBE818F7 /* Native/Models/Session.swift */; };
 		0D29242560594EF4BA07BFC1 /* Native/Views/PayeesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 729C3F507D21493BA3BB885A /* Native/Views/PayeesView.swift */; };
 		1EE747E8A7BA4902B438745D /* Native/Views/TagsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F6D4459327E4E6FB05D7E0F /* Native/Views/TagsView.swift */; };
 		2A6FB75C0E638CB7BA4B4263 /* Native/Views/TransactionEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35ADAC2A7B4B204230C2E4AE /* Native/Views/TransactionEditor.swift */; };
@@ -125,7 +136,18 @@
 		50EE63C13CD64073B3C0A282 /* Native/Views/SchedulesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Views/SchedulesView.swift; sourceTree = "<group>"; };
 		5E1A9C3D7B2F4E6A8C0D1E20 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = Native/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5E1A9C3D7B2F4E6A8C0D1E22 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = Widget/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		66177DE593ACD3F7FBE818F7 /* Native/Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Models.swift; sourceTree = "<group>"; };
+		89013660C513C57C271CB8D2 /* Native/AppModel+Features.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Native/AppModel+Features.swift"; sourceTree = "<group>"; };
+		45B9F3541E8BF557B510BF67 /* Native/Models/Budget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Models/Budget.swift; sourceTree = "<group>"; };
+		AEF2616219E2E8BDB8BD94C4 /* Native/Models/EngineOperation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Models/EngineOperation.swift; sourceTree = "<group>"; };
+		DF55FE3C401858C098620872 /* Native/Models/Formatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Models/Formatting.swift; sourceTree = "<group>"; };
+		6B49836BAB962A3FB4BFD190 /* Native/Models/Transactions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Models/Transactions.swift; sourceTree = "<group>"; };
+		E5E36CFE2BE89A4AB6E4A78B /* Native/Views/BudgetEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Views/BudgetEditor.swift; sourceTree = "<group>"; };
+		CEA8860C29F324A722A7B0C6 /* Native/Views/RuleEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Views/RuleEditor.swift; sourceTree = "<group>"; };
+		7615930AFC445798771B878F /* Native/Views/RuleFields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Views/RuleFields.swift; sourceTree = "<group>"; };
+		3F1B5CCB17E31254F3AD9B13 /* Native/Views/ScheduleEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Views/ScheduleEditor.swift; sourceTree = "<group>"; };
+		C49802ABCBA8EE6EE2A0138B /* Native/Views/TargetDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Views/TargetDetail.swift; sourceTree = "<group>"; };
+		914E29413B4752F90F8DB612 /* Native/Views/TransactionPickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Views/TransactionPickers.swift; sourceTree = "<group>"; };
+		66177DE593ACD3F7FBE818F7 /* Native/Models/Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Models/Session.swift; sourceTree = "<group>"; };
 		6A24D3505F8B4997956B4A63 /* Native/Views/ReportsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Views/ReportsView.swift; sourceTree = "<group>"; };
 		6D5D76757B1F406481F8379E /* Native/Views/ReportComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Views/ReportComponents.swift; sourceTree = "<group>"; };
 		6F51DF911B0314245CE3C35C /* Native/Core/SQLiteHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Core/SQLiteHost.swift; sourceTree = "<group>"; };
@@ -209,7 +231,18 @@
 				C3A2A897C9FC5F69A2DAC930 /* Native/Core/EngineClient.swift */,
 				1A35017A7DDD556AA595E322 /* Native/Core/NativeHost.swift */,
 				6F51DF911B0314245CE3C35C /* Native/Core/SQLiteHost.swift */,
-				66177DE593ACD3F7FBE818F7 /* Native/Models.swift */,
+				89013660C513C57C271CB8D2 /* Native/AppModel+Features.swift */,
+				45B9F3541E8BF557B510BF67 /* Native/Models/Budget.swift */,
+				AEF2616219E2E8BDB8BD94C4 /* Native/Models/EngineOperation.swift */,
+				DF55FE3C401858C098620872 /* Native/Models/Formatting.swift */,
+				6B49836BAB962A3FB4BFD190 /* Native/Models/Transactions.swift */,
+				E5E36CFE2BE89A4AB6E4A78B /* Native/Views/BudgetEditor.swift */,
+				CEA8860C29F324A722A7B0C6 /* Native/Views/RuleEditor.swift */,
+				7615930AFC445798771B878F /* Native/Views/RuleFields.swift */,
+				3F1B5CCB17E31254F3AD9B13 /* Native/Views/ScheduleEditor.swift */,
+				C49802ABCBA8EE6EE2A0138B /* Native/Views/TargetDetail.swift */,
+				914E29413B4752F90F8DB612 /* Native/Views/TransactionPickers.swift */,
+				66177DE593ACD3F7FBE818F7 /* Native/Models/Session.swift */,
 				3D9944038F13D5EE416AC7AF /* Native/Targets.swift */,
 				8BCCC14C986A49D39DDE270A /* Native/GoalDescription.swift */,
 				6D5D76757B1F406481F8379E /* Native/Views/ReportComponents.swift */,
@@ -433,7 +466,18 @@
 				2EDA2189B4348994B63A09C1 /* Native/Core/EngineClient.swift in Sources */,
 				D8E0347376C8932445254001 /* Native/Core/NativeHost.swift in Sources */,
 				3724999EFF609E935F4E5519 /* Native/Core/SQLiteHost.swift in Sources */,
-				0AED486DC5028236E648FC8C /* Native/Models.swift in Sources */,
+				75929E0F580D4E95A776FE29 /* Native/AppModel+Features.swift in Sources */,
+				BC7EEE9A59EBBB698BC2733B /* Native/Models/Budget.swift in Sources */,
+				C0F8117C4FDB542D28D041DC /* Native/Models/EngineOperation.swift in Sources */,
+				33849234D3B6F259DF6B69C8 /* Native/Models/Formatting.swift in Sources */,
+				7394FDB672CF32E7E09E236A /* Native/Models/Transactions.swift in Sources */,
+				F79DD16924C7188165CB11EB /* Native/Views/BudgetEditor.swift in Sources */,
+				45B806D806AAB87A79C3C65A /* Native/Views/RuleEditor.swift in Sources */,
+				DE36E97B1C9F32F3E463D09A /* Native/Views/RuleFields.swift in Sources */,
+				06863BAC47D98926AB0B7F11 /* Native/Views/ScheduleEditor.swift in Sources */,
+				5439CA1A32C0D325309B0931 /* Native/Views/TargetDetail.swift in Sources */,
+				CCF6417F5C3A0138A6757C4D /* Native/Views/TransactionPickers.swift in Sources */,
+				0AED486DC5028236E648FC8C /* Native/Models/Session.swift in Sources */,
 				9750BCB19B18BC9E2218101D /* Native/Targets.swift in Sources */,
 				2DB483C95A254EDA91E28784 /* Native/GoalDescription.swift in Sources */,
 				809F71A2A5B047F39C676F68 /* Native/Views/ReportComponents.swift in Sources */,

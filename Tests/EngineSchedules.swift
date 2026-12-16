@@ -72,8 +72,14 @@ extension EngineSmoke {
     check(upcoming.count == 1 && upcoming[0].date == today && upcoming[0].amount == -120_000, "\(upcoming)")
     check(upcoming[0].status == .due && upcoming[0].recurring && upcoming[0].title == "Native Landlord")
 
+    func run(_ action: ScheduleAction) async throws {
+      let request = action.request(id: rent.id)
+      try await call(request.operation.rawValue, request.arguments)
+    }
+    check(ScheduleAction.post(today: false).request(id: rent.id).arguments == ["id": .string(rent.id)])
+
     // Posting today adds a linked transaction, which marks the schedule paid.
-    try await call("postSchedule", ["id": .string(rent.id), "today": .bool(true)])
+    try await run(.post(today: true))
     check(try await !previews().contains { $0.date == today }, "A paid date leaves the upcoming list")
     let register = try await engine.call("register", as: [Transaction].self)
     check(register.contains { $0.accountId == account.id && $0.date == today && $0.amount == -120_000 },
@@ -81,11 +87,18 @@ extension EngineSmoke {
     check(try await named("Native Rent 2").status == .paid)
 
     // Skipping moves the next date a month on; completing and restarting.
-    try await call("skipSchedule", ["id": .string(rent.id)])
+    try await run(.skip)
     check(try await named("Native Rent 2").nextDate! > today)
-    try await call("completeSchedule", ["id": .string(rent.id), "completed": .bool(true)])
+    try await run(.complete(true))
     check(try await named("Native Rent 2").status == .completed)
-    try await call("completeSchedule", ["id": .string(rent.id), "completed": .bool(false)])
+    let completedRent = try await named("Native Rent 2")
+    check(Schedule.filtered([completedRent], search: "COMPLETED", overview: overview, currency: "",
+                            includeCompleted: true, searchStatus: true).count == 1)
+    check(Schedule.filtered([completedRent], search: "completed", overview: overview, currency: "",
+                            includeCompleted: true, searchStatus: false).isEmpty)
+    check(Schedule.filtered([completedRent], search: "", overview: overview, currency: "",
+                            includeCompleted: false, searchStatus: false).isEmpty)
+    try await run(.complete(false))
     check(try await named("Native Rent 2").completed == false)
 
     // A one-time schedule without an account cannot post.
@@ -184,7 +197,7 @@ extension EngineSmoke {
     try await call("savePreference", ["id": .string("upcomingScheduledTransactionLength"), "value": .string("7")])
 
     try await call("deleteSchedule", ["id": .string(once.id)])
-    try await call("deleteSchedule", ["id": .string(rent.id)])
+    try await run(.delete)
     check(try await !list().contains { $0.id == once.id || $0.id == rent.id })
     print("PASS: schedules create, validate, edit, preview, post, skip, complete, restart, and delete")
   }

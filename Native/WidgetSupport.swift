@@ -14,18 +14,15 @@ enum WidgetSupport {
             if !model.isBudgetOpen { WidgetSnapshot.clear(); WidgetCenter.shared.reloadAllTimelines() }
             return
         }
-        let amount = budget.headlineAmount
-        let headline = switch budget.budgetType {
-        case .envelope: amount < 0 ? "Overbudgeted" : "To Budget"
-        case .tracking: budget.savedIsProjected ? "Projected savings" : "Saved"
-        }
+        let headline = budget.headline
+        let amount = headline.amount
         let attention = budget.visibleGroups.flatMap(\.categories).filter { !$0.isIncome }
             .sorted { $0.balance < $1.balance }.prefix(4)
         let theme = ThemeStore.shared.theme
         let snapshot = WidgetSnapshot(
             budgetName: overview.budgetName,
             month: model.selectedMonth.formatted(.dateTime.month(.wide).year()),
-            headline: headline,
+            headline: headline.widgetTitle,
             amount: Money.formatted(amount, currency: model.currency),
             negative: amount < 0,
             categories: attention.map {

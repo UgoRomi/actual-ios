@@ -8,7 +8,7 @@ struct BudgetView: View {
     @State private var pendingMonthAction: BudgetAction?
     @State private var showsSummary = false
     @State private var route: BudgetRoute?
-    @State private var managedGroup: String?
+    @State private var managedGroup: CategoryGroup?
     @State private var managedCategory: String?
     @State private var addingGroup = false
     @State private var editingMonthNotes = false
@@ -49,15 +49,13 @@ struct BudgetView: View {
             .sheet(item: $selectedCategory) { category in BudgetEditor(category: category, month: model.month) }
             .sheet(isPresented: $showsSummary) { EnvelopeSummarySheet(month: model.month, monthDate: model.selectedMonth) }
             .sheet(item: $route) { route in BudgetRouteSheet(route: route, month: model.month) }
-            .sheet(isPresented: $managedGroup.isPresent) {
-                if let managedGroup { GroupManageSheet(groupID: managedGroup) }
-            }
+            .sheet(item: $managedGroup) { group in GroupManageSheet(groupID: group.id) }
             .sheet(isPresented: $managedCategory.isPresent) {
                 if let managedCategory { CategoryManageSheet(categoryID: managedCategory) }
             }
             .sheet(isPresented: $addingGroup) {
                 NameSheet(title: "New Category Group", action: "Add") { name in
-                    await model.manage("createCategoryGroup", ["name": .string(name)])
+                    await model.perform(.createCategoryGroup, arguments: ["name": .string(name)])
                 }
             }
             .sheet(isPresented: $editingMonthNotes) {
@@ -215,7 +213,7 @@ struct BudgetView: View {
     }
 
     private func summary(_ budget: BudgetMonth) -> some View {
-        let headline = SummaryHeadline(budget)
+        let headline = budget.headline
         // A tinted card when the month needs attention, so it reads at a glance; the theme's card once it balances.
         let (fill, text): (AnyShapeStyle, Color) = switch headline.state {
         case .surplus: (ActualTheme.positiveCard, .white)
@@ -317,44 +315,36 @@ struct BudgetView: View {
                     .accessibilityHidden(true)
                 }
                 ForEach(groups) { group in
-                    VStack(alignment: .leading, spacing: 6) {
-                        groupHeader(group)
-                        VStack(spacing: 0) {
-                            ForEach(group.categories) { category in
-                                if category.id != group.categories.first?.id { Divider().padding(.leading, 16) }
-                                categoryButton(category)
-                            }
-                        }.background(ActualTheme.surface, in: RoundedRectangle(cornerRadius: 20))
-                    }.padding(.bottom, 12)
+                    categorySection(group) { categoryButton($0) }
                 }
             }
         }
+    }
+
+    private func categorySection<Row: View>(_ group: CategoryGroup,
+                                            @ViewBuilder row: @escaping (BudgetCategory) -> Row) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            groupHeader(group)
+            VStack(spacing: 0) {
+                ForEach(group.categories) { category in
+                    if category.id != group.categories.first?.id { Divider().padding(.leading, 16) }
+                    row(category)
+                }
+            }.background(ActualTheme.surface, in: RoundedRectangle(cornerRadius: 20))
+        }.padding(.bottom, 12)
     }
 
     /// Income groups, received this month, and in tracking budgets what was budgeted.
     @ViewBuilder
     private func incomeList(_ budget: BudgetMonth) -> some View {
         ForEach(budget.groups(showingHidden: showsHidden).filter(\.isIncome)) { group in
-            VStack(alignment: .leading, spacing: 6) {
-                groupHeader(group)
-                VStack(spacing: 0) {
-                    ForEach(group.categories) { category in
-                        if category.id != group.categories.first?.id { Divider().padding(.leading, 16) }
-                        Button {
-                            // Envelope budgets do not budget income.
-                            if budget.budgetType == .tracking { selectedCategory = category }
-                            else { managedCategory = category.id }
-                        } label: { incomeRow(category) }
-                            .buttonStyle(.plain).disabled(model.isBusy)
-                            .hoverEffect(.highlight)
-                            .opacity(category.hidden ? 0.5 : 1)
-                            .contextMenu {
-                                Button("Edit Category", systemImage: "pencil") { managedCategory = category.id }
-                                visibilityButton(category)
-                            }
-                    }
-                }.background(ActualTheme.surface, in: RoundedRectangle(cornerRadius: 20))
-            }.padding(.bottom, 12)
+            categorySection(group) { category in
+                categoryControl(category) {
+                    // Envelope budgets do not budget income.
+                    if budget.budgetType == .tracking { selectedCategory = category }
+                    else { managedCategory = category.id }
+                } label: { incomeRow(category) }
+            }
         }
     }
 
@@ -412,7 +402,7 @@ struct BudgetView: View {
             if group.hidden { Image(systemName: "eye.slash").font(.caption).foregroundStyle(.secondary) }
             Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(.secondary)
         }
-        return Button { managedGroup = group.id } label: { Group {
+        return Button { managedGroup = group } label: { Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 2) {
                     name.font(.headline)
@@ -430,11 +420,11 @@ struct BudgetView: View {
         }.contentShape(Rectangle()) }
         .buttonStyle(.plain).disabled(model.isBusy)
         .contextMenu {
-            Button("Edit Group", systemImage: "pencil") { managedGroup = group.id }
+            Button("Edit Group", systemImage: "pencil") { managedGroup = group }
             // As in Actual, the income group cannot be hidden.
             if !group.isIncome {
                 Button(group.hidden ? "Show" : "Hide", systemImage: group.hidden ? "eye" : "eye.slash") {
-                    Task { await model.manage("updateCategoryGroup", ["id": .string(group.id), "hidden": .bool(!group.hidden)]) }
+                    Task { await model.perform(.updateCategoryGroup, arguments: ["id": .string(group.id), "hidden": .bool(!group.hidden)]) }
                 }
             }
         }
@@ -455,18 +445,23 @@ struct BudgetView: View {
             "Balance \(Money.formatted(category.balance, currency: model.currency))",
             status.label(currency: model.currency),
         ]
-        return Button { selectedCategory = category } label: {
+        return categoryControl(category) { selectedCategory = category } label: {
             categoryRow(category, status: status)
-        }
-        .buttonStyle(.plain).disabled(model.isBusy)
-        .hoverEffect(.highlight)
-        .opacity(category.hidden ? 0.5 : 1)
-        .contextMenu {
-            Button("Edit Category", systemImage: "pencil") { managedCategory = category.id }
-            visibilityButton(category)
         }
         .accessibilityLabel(label.compactMap(\.self).joined(separator: ", "))
         .accessibilityHint("Edit budgeted amount")
+    }
+
+    private func categoryControl<Label: View>(_ category: BudgetCategory, action: @escaping () -> Void,
+                                              @ViewBuilder label: () -> Label) -> some View {
+        Button(action: action, label: label)
+            .buttonStyle(.plain).disabled(model.isBusy)
+            .hoverEffect(.highlight)
+            .opacity(category.hidden ? 0.5 : 1)
+            .contextMenu {
+                Button("Edit Category", systemImage: "pencil") { managedCategory = category.id }
+                visibilityButton(category)
+            }
     }
 
     /// Actual's Hide and Show category menu item, which a hidden group's categories do not offer.
@@ -476,7 +471,7 @@ struct BudgetView: View {
         let group = model.budget?.groups.first { $0.categories.contains { $0.id == category.id } }
         if group?.hidden != true {
             Button(category.hidden ? "Show" : "Hide", systemImage: category.hidden ? "eye" : "eye.slash") {
-                Task { await model.manage("updateCategory", ["id": .string(category.id), "hidden": .bool(!category.hidden)]) }
+                Task { await model.perform(.updateCategory, arguments: ["id": .string(category.id), "hidden": .bool(!category.hidden)]) }
             }
         }
     }
@@ -545,202 +540,9 @@ struct TargetStatus {
     }
 }
 
-/// Envelope budgets lead with money left to budget; tracking budgets with savings, as in Actual's mobile web app.
-private struct SummaryHeadline {
-    /// Money waiting for a job, every unit assigned, or more assigned than there is.
-    enum State { case surplus, balanced, deficit }
-
-    let title: String
-    let systemImage: String
-    let amount: Int
-    let state: State
-    /// What tapping the card offers, when an envelope budget has money left.
-    let hint: String?
-
-    init(_ budget: BudgetMonth) {
-        amount = budget.headlineAmount
-        state = amount > 0 ? .surplus : amount < 0 ? .deficit : .balanced
-        switch budget.budgetType {
-        case .envelope:
-            switch state {
-            case .surplus:
-                (title, systemImage, hint) = ("Available to budget", "tray.and.arrow.down.fill", "Assign it to categories")
-            case .balanced:
-                (title, systemImage, hint) = ("Fully budgeted", "checkmark.circle.fill", nil)
-            case .deficit:
-                // The overbudgeted banner below already offers to cover it.
-                (title, systemImage, hint) = ("Over budget", "exclamationmark.triangle.fill", nil)
-            }
-        case .tracking:
-            hint = nil
-            systemImage = amount < 0 ? "exclamationmark.triangle.fill" : "banknote"
-            if budget.savedIsProjected {
-                title = "Projected savings"
-            } else {
-                title = amount < 0 ? "Overspent" : "Saved"
-            }
-        }
-    }
-
-    /// Signed when not zero, so the state also reads without color.
-    func amountText(currency: String) -> String {
-        let formatted = Money.formatted(amount, currency: currency)
-        return amount > 0 ? "+" + formatted : formatted
-    }
-}
-
 /// The icon after the title, as a disclosure.
 private struct TrailingIconLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 4) { configuration.title; configuration.icon.imageScale(.small) }
-    }
-}
-
-struct BudgetEditor: View {
-    let category: BudgetCategory
-    let month: String
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var amount = ""
-    @State private var validation: String?
-    @State private var path = NavigationPath()
-    @State private var detent = PresentationDetent.medium
-    @State private var didAppear = false
-    /// The 12-month average once loaded; nil inside when it could not be read.
-    @State private var average: Int??
-
-    /// Applies a budget menu action and closes, as Actual's category menu does.
-    private func run(_ action: BudgetAction) {
-        Task { if await model.budgetAction(action, month: month) { dismiss() } }
-    }
-
-    /// The category as last loaded, so saved targets show here.
-    private var current: BudgetCategory { model.budget?.categories.first { $0.id == category.id } ?? category }
-
-    var body: some View {
-        NavigationStack(path: $path) {
-            ThemedForm {
-                Section {
-                    AmountField(label: "Budgeted amount", text: $amount, placeholder: "Budgeted amount", focusesOnAppear: true)
-                } header: { Text("Budgeted for \(month)") } footer: { Text("Set the total amount you want to budget for this category.") }
-                Section {
-                    LabeledContent("Spent") { MoneyText(value: category.spent, currency: model.currency) }
-                    LabeledContent("Available") { MoneyText(value: category.balance, currency: model.currency) }
-                    LabeledContent(category.isIncome ? "12-month average received" : "12-month average spent") {
-                        switch average {
-                        case .some(.some(let amount)): MoneyText(value: amount, currency: model.currency)
-                        case .some(.none): Text("—").foregroundStyle(.secondary)
-                        case .none: ProgressView()
-                        }
-                    }
-                    .accessibilityIdentifier("category-average")
-                    .task {
-                        // Runs again when returning from transactions, whose edits can change it.
-                        let loaded = try? await model.categoryAverage(categoryID: category.id, month: month)
-                        if !Task.isCancelled { average = .some(loaded) }
-                    }
-                } footer: {
-                    Text("The monthly average over up to 12 months before this one, from when the category was first used.")
-                }
-                Section {
-                    if let goal = current.goal {
-                        LabeledContent(current.longGoal ? "Long-term goal" : "Target this month") {
-                            MoneyText(value: goal, currency: model.currency)
-                        }
-                        let status = TargetStatus(current)
-                        LabeledContent("Status") {
-                            Text(status.label(currency: model.currency)).foregroundStyle(status.labelColor)
-                        }
-                    }
-                    NavigationLink(value: TargetsRoute()) {
-                        Label(current.hasTargets ? "Edit Targets" : "Add Targets", systemImage: "target")
-                    }
-                    if current.hasTargets {
-                        Button("Apply Target", systemImage: "wand.and.stars") {
-                            Task { if await model.applyTargets(month: month, categoryID: category.id) { dismiss() } }
-                        }.disabled(model.isBusy)
-                    }
-                } header: {
-                    Text("Targets")
-                } footer: {
-                    if current.hasTargets { Text("Applying replaces the budgeted amount with what the targets ask for this month.") }
-                }
-                Section("Budget actions") {
-                    Button("Copy Last Month’s Budget", systemImage: "doc.on.doc") {
-                        run(.copyLastMonthFor(category: category.id))
-                    }
-                    Menu {
-                        ForEach([3, 6, 12], id: \.self) { months in
-                            Button(months == 12 ? "Yearly Average" : "\(months)-Month Average") {
-                                run(.setAverageFor(category: category.id, months: months))
-                            }
-                        }
-                    } label: { Label("Set to Average", systemImage: "chart.line.flattrend.xyaxis") }
-                }.disabled(model.isBusy)
-                Section {
-                    // As in Actual's balance menu, a positive balance can move, and overspending can be covered.
-                    if model.budget?.budgetType == .envelope {
-                        if current.balance > 0 {
-                            NavigationLink(value: BudgetRoute.move(.transfer(from: category.id))) {
-                                Label("Transfer to Another Category", systemImage: "arrow.right.circle")
-                            }
-                        }
-                        if current.balance < 0 {
-                            NavigationLink(value: BudgetRoute.move(.cover(category: category.id))) {
-                                Label("Cover Overspending", systemImage: "arrow.uturn.left.circle")
-                            }
-                        }
-                    }
-                    Toggle("Rollover Overspending", isOn: Binding(
-                        get: { current.carryover },
-                        set: { enabled in
-                            Task { await model.budgetAction(.rollover(category: category.id, enabled: enabled), month: month) }
-                        }))
-                } header: { Text("Balance") } footer: {
-                    Text("With rollover, overspending carries into next month’s balance instead of reducing To Budget. It applies from this month onward.")
-                }.disabled(model.isBusy)
-                Section {
-                    NavigationLink(value: BudgetRoute.transactions(.category(id: category.id, month: month), title: category.name)) {
-                        Label("Transactions", systemImage: "list.bullet.rectangle")
-                    }.accessibilityIdentifier("category-transactions")
-                    NavigationLink(value: ManageCategoryRoute()) {
-                        Label("Edit Category", systemImage: "pencil")
-                    }
-                } footer: { Text("Rename, add notes, hide, reorder, move to another group, or delete.") }
-                if let validation { Section { Text(validation).foregroundStyle(ActualTheme.negative) } }
-                if let error = model.errorMessage { Section { ErrorNotice(message: error) } }
-            }
-            .navigationTitle(category.name).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(model.isBusy) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        guard let cents = Money.parse(amount) else { validation = "Enter an amount or calculation, with no more than two decimal places."; return }
-                        validation = nil
-                        Task {
-                            if await model.perform("budget", arguments: ["month": .string(month), "categoryId": .string(category.id), "amount": .number(cents)]) { dismiss() }
-                        }
-                    }.disabled(model.isBusy).bold()
-                }
-            }
-            .navigationDestination(for: TargetsRoute.self) { _ in
-                TargetsEditor(category: current, month: month, path: $path)
-            }
-            .navigationDestination(for: BudgetRoute.self) { route in
-                BudgetRouteView(route: route, month: month) { dismiss() }
-            }
-            .navigationDestination(for: ManageCategoryRoute.self) { _ in
-                CategoryManageForm(categoryID: category.id) { dismiss() }
-            }
-            .onAppear {
-                // Also runs when returning from targets; keep what was typed.
-                guard !didAppear else { return }
-                didAppear = true
-                amount = Money.editable(category.budgeted)
-            }
-            .interactiveDismissDisabled(model.isBusy || !path.isEmpty)
-        }
-        .presentationDetents([.medium, .large], selection: $detent)
-        .onChange(of: path.isEmpty) { _, isEmpty in if !isEmpty { detent = .large } }
     }
 }

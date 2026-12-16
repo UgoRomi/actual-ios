@@ -60,7 +60,7 @@ struct NotesSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         Task {
-                            if await model.manage("saveNotes", ["id": .string(id), "note": .string(notes)]) { dismiss() }
+                            if await model.perform(.saveNotes, arguments: ["id": .string(id), "note": .string(notes)]) { dismiss() }
                         }
                     }.bold().disabled(model.isBusy)
                 }
@@ -132,10 +132,10 @@ struct CategoryManageForm: View {
                         }
                     }
                     Toggle("Hidden", isOn: Binding(get: { category.hidden }, set: { hidden in
-                        Task { await model.manage("updateCategory", ["id": .string(categoryID), "hidden": .bool(hidden)]) }
+                        Task { await model.perform(.updateCategory, arguments: ["id": .string(categoryID), "hidden": .bool(hidden)]) }
                     }))
                     Picker("Group", selection: Binding(get: { group.id }, set: { groupID in
-                        Task { await model.manage("updateCategory", ["id": .string(categoryID), "groupId": .string(groupID)]) }
+                        Task { await model.perform(.updateCategory, arguments: ["id": .string(categoryID), "groupId": .string(groupID)]) }
                     })) {
                         ForEach(groups.filter { $0.isIncome == group.isIncome }) { Text($0.name).tag($0.id) }
                     }
@@ -160,7 +160,7 @@ struct CategoryManageForm: View {
         .navigationTitle(category?.name ?? "Category").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $renaming) {
             NameSheet(title: "Rename Category", initial: category?.name ?? "") { name in
-                await model.manage("updateCategory", ["id": .string(categoryID), "name": .string(name)])
+                await model.perform(.updateCategory, arguments: ["id": .string(categoryID), "name": .string(name)])
             }
         }
         .sheet(isPresented: $editingNotes) {
@@ -189,7 +189,7 @@ struct CategoryManageForm: View {
     private func move(before target: String?) {
         var arguments: [String: JSONValue] = ["id": .string(categoryID)]
         if let target { arguments["targetId"] = .string(target) }
-        Task { await model.manage("moveCategory", arguments) }
+        Task { await model.perform(.moveCategory, arguments: arguments) }
     }
 
     private func startDelete() {
@@ -204,7 +204,7 @@ struct CategoryManageForm: View {
     private func delete(transferTo target: String?) async -> Bool {
         var arguments: [String: JSONValue] = ["id": .string(categoryID)]
         if let target { arguments["transferId"] = .string(target) }
-        let deleted = await model.manage("deleteCategory", arguments)
+        let deleted = await model.perform(.deleteCategory, arguments: arguments)
         if deleted { onDeleted() }
         return deleted
     }
@@ -239,7 +239,7 @@ struct GroupManageSheet: View {
                         }
                         if !group.isIncome {
                             Toggle("Hidden", isOn: Binding(get: { group.hidden }, set: { hidden in
-                                Task { await model.manage("updateCategoryGroup", ["id": .string(groupID), "hidden": .bool(hidden)]) }
+                                Task { await model.perform(.updateCategoryGroup, arguments: ["id": .string(groupID), "hidden": .bool(hidden)]) }
                             }))
                         }
                     }
@@ -267,12 +267,12 @@ struct GroupManageSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .sheet(isPresented: $renaming) {
                 NameSheet(title: "Rename Group", initial: group?.name ?? "") { name in
-                    await model.manage("updateCategoryGroup", ["id": .string(groupID), "name": .string(name)])
+                    await model.perform(.updateCategoryGroup, arguments: ["id": .string(groupID), "name": .string(name)])
                 }
             }
             .sheet(isPresented: $addingCategory) {
                 NameSheet(title: "New Category", action: "Add") { name in
-                    await model.manage("createCategory", ["groupId": .string(groupID), "name": .string(name)])
+                    await model.perform(.createCategory, arguments: ["groupId": .string(groupID), "name": .string(name)])
                 }
             }
             .sheet(isPresented: $editingNotes) {
@@ -293,7 +293,7 @@ struct GroupManageSheet: View {
     private func move(before target: String?) {
         var arguments: [String: JSONValue] = ["id": .string(groupID)]
         if let target { arguments["targetId"] = .string(target) }
-        Task { await model.manage("moveCategoryGroup", arguments) }
+        Task { await model.perform(.moveCategoryGroup, arguments: arguments) }
     }
 
     private func startDelete() {
@@ -312,7 +312,7 @@ struct GroupManageSheet: View {
     private func delete(transferTo target: String?) async -> Bool {
         var arguments: [String: JSONValue] = ["id": .string(groupID)]
         if let target { arguments["transferId"] = .string(target) }
-        let deleted = await model.manage("deleteCategoryGroup", arguments)
+        let deleted = await model.perform(.deleteCategoryGroup, arguments: arguments)
         if deleted { dismiss() }
         return deleted
     }
@@ -375,7 +375,7 @@ struct NewAccountSheet: View {
         guard let cents else { validation = "Enter a balance, with no more than two decimal places."; return }
         validation = nil
         Task {
-            if await model.manage("createAccount", [
+            if await model.perform(.createAccount, arguments: [
                 "name": .string(trimmed), "offBudget": .bool(offBudget), "balance": .number(cents),
             ]) { dismiss() }
         }
@@ -472,7 +472,7 @@ struct CloseAccountSheet: View {
 
     private func run(_ arguments: [String: JSONValue]) {
         Task {
-            if await model.manage("closeAccount", arguments) {
+            if await model.perform(.closeAccount, arguments: arguments) {
                 dismiss()
                 onClosed()
             }

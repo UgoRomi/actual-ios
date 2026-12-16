@@ -101,7 +101,7 @@ struct TagsView: View {
             }
             Section {
                 Button("Find Existing Tags", systemImage: "magnifyingglass") {
-                    Task { await model.manage("discoverTags", [:]) }
+                    Task { await model.perform(.discoverTags, arguments: [:]) }
                 }.disabled(model.isBusy)
             } footer: { Text("Adds every #tag already used in your notes.") }
         }
@@ -120,7 +120,7 @@ struct TagsView: View {
         }
         .sheet(isPresented: $adding) {
             NameSheet(title: "New Tag", action: "Add") { name in
-                await model.manage("createTag", ["tag": .string(name)])
+                await model.perform(.createTag, arguments: ["tag": .string(name)])
             }
         }
     }
@@ -149,7 +149,7 @@ private struct TagEditor: View {
                     TextField("Description", text: $description, axis: .vertical)
                         .onSubmit(saveDescription)
                     Toggle("Hidden", isOn: Binding(get: { tag.hidden }, set: { hidden in
-                        Task { await model.manage("updateTag", ["id": .string(tagID), "hidden": .bool(hidden)]) }
+                        Task { await model.perform(.updateTag, arguments: ["id": .string(tagID), "hidden": .bool(hidden)]) }
                     }))
                 } footer: {
                     Text("Renaming also changes the tag in every transaction’s notes, as in Actual. Hidden tags keep their color but leave tag suggestions.")
@@ -179,18 +179,18 @@ private struct TagEditor: View {
             colorSave = Task {
                 try? await Task.sleep(for: .milliseconds(400))
                 guard !Task.isCancelled else { return }
-                await model.manage("updateTag", ["id": .string(tagID), "color": .string(newColor.hex)])
+                await model.perform(.updateTag, arguments: ["id": .string(tagID), "color": .string(newColor.hex)])
             }
         }
         .onDisappear(perform: saveDescription)
         .sheet(isPresented: $renaming) {
             NameSheet(title: "Rename Tag", initial: tag?.tag ?? "") { name in
-                await model.manage("updateTag", ["id": .string(tagID), "tag": .string(name)])
+                await model.perform(.updateTag, arguments: ["id": .string(tagID), "tag": .string(name)])
             }
         }
         .confirmationDialog("Delete this tag?", isPresented: $confirmsDelete, titleVisibility: .visible) {
             Button("Delete Tag", role: .destructive) {
-                Task { if await model.manage("deleteTag", ["id": .string(tagID)]) { dismiss() } }
+                Task { if await model.perform(.deleteTag, arguments: ["id": .string(tagID)]) { dismiss() } }
             }
         }
     }
@@ -198,6 +198,6 @@ private struct TagEditor: View {
     private func saveDescription() {
         guard let tag, description != (tag.description ?? "") else { return }
         let value = description
-        Task { await model.manage("updateTag", ["id": .string(tagID), "description": .string(value)]) }
+        Task { await model.perform(.updateTag, arguments: ["id": .string(tagID), "description": .string(value)]) }
     }
 }
