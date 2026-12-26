@@ -21,6 +21,8 @@ final class AppModel {
     var syncErrorMessage: String?
     var hasStarted = false
     var errorMessage: String?
+    var refreshNotice: String?
+    var writesBlocked: Bool { overview?.syncWarning != nil }
     var syncStatus = "On this device"
     var lastSyncedAt: Date?
     var syncingAccountIDs: Set<String> = []
@@ -246,7 +248,7 @@ extension AppModel {
 
     @discardableResult
     private func beginBudgetSync() -> Task<Bool, Never>? {
-        guard canSyncBudget else { return nil }
+        guard canSyncBudget, !writesBlocked else { return nil }
         syncRequested = true
         syncStatus = "Syncing with server…"
         if let syncTask { return syncTask }
@@ -289,6 +291,7 @@ extension AppModel {
     }
 
     private func resetBudgetSyncState() {
+        refreshNotice = nil
         budgetGeneration += 1
         pendingEdits = []
         syncRequested = false
@@ -309,10 +312,25 @@ extension AppModel {
         catch { errorMessage = error.localizedDescription }
     }
 
+    /// Explicit pulls check the server. Internal refreshes still read only the local database.
+    func pullToRefresh() async {
+        guard !isBusy else { return }
+        refreshNotice = nil
+        if canSyncBudget && !writesBlocked {
+            let generation = budgetGeneration
+            if let task = beginBudgetSync(), await task.value, generation == budgetGeneration {
+                refreshNotice = "Budget synced just now"
+            }
+        } else {
+            await refresh()
+            if errorMessage == nil { refreshNotice = "Reloaded on this device" }
+        }
+    }
+
     func refreshAccounts(accountID: String? = nil) async {
         guard !isBusy else { return }
         let accounts = overview?.accounts.filter { $0.canSyncBank && (accountID == nil || $0.id == accountID) } ?? []
-        guard !accounts.isEmpty else { await refresh(); return }
+        guard !accounts.isEmpty, !writesBlocked else { await pullToRefresh(); return }
         isBusy = true
         syncingAccountIDs = Set(accounts.map(\.id))
         bankSyncAccountID = accountID
@@ -322,7 +340,7 @@ extension AppModel {
         defer { syncingAccountIDs = []; finishOperation() }
         // Like Actual, sync the budget first so imports can match transactions
         // that other devices already imported, instead of duplicating them.
-        if let budgetSync = beginBudgetSync(), await !budgetSync.value {
+        if let budgetSync = beginBudgetSync(), await !budgetSync.value || writesBlocked {
             bankSyncErrorMessage = "Your budget must sync before a bank refresh, so imports are not duplicated. Check your connection and try again."
             return
         }
@@ -359,6 +377,10 @@ extension AppModel {
     @discardableResult
     func perform(_ operation: EngineOperation, arguments: [String: JSONValue] = [:], result: ((Data) -> Void)? = nil) async -> Bool {
         guard !isBusy else { return false }
+        if operation.effect != .switchBudget, let warning = overview?.syncWarning {
+            errorMessage = warning.message
+            return false
+        }
         isBusy = true
         errorMessage = nil
         defer { finishOperation() }
@@ -413,8 +435,13 @@ extension AppModel {
     /// without blocking other edits. If the engine rejects it, the change is undone
     /// and the error shown.
     @discardableResult
-    func edit(_ operation: EngineOperation, arguments: [String: JSONValue], showing change: TransactionChange) async -> Bool {
+    func edit(_ operation: EngineOperation, arguments: [String: JSONValue], showing change: TransactionChange,
+              onLocalSave: () -> Void = {}) async -> Bool {
         guard !isBusy else { return false }
+        if let warning = overview?.syncWarning {
+            errorMessage = warning.message
+            return false
+        }
         errorMessage = nil
         let generation = budgetGeneration
         editCount += 1
@@ -443,6 +470,7 @@ extension AppModel {
             return false
         }
         guard generation == budgetGeneration else { return true }
+        onLocalSave()
         syncStatus = "Saved on this device"
         if let balancesBefore, let balancesAfter = await balances(in: feedbackMonth), generation == budgetGeneration {
             let changes = CategoryBalanceChange.changes(from: balancesBefore, to: balancesAfter)

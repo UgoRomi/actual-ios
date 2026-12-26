@@ -10,6 +10,8 @@ struct TransactionsView: View {
     @Environment(AppModel.self) private var model
     @State private var search = ""
     @State private var unclearedOnly = false
+    @State private var uncategorizedOnly = false
+    @State private var categorizing: Transaction?
     @State private var shownCount = TransactionSection.pageSize
     @State private var selectedTransaction: Transaction?
     @State private var isAdding = false
@@ -41,22 +43,25 @@ struct TransactionsView: View {
         let listed = tag.map { tag in model.transactions.filter { transaction in
             ([transaction.notes ?? ""] + (transaction.splits ?? []).map(\.notes)).contains { NoteTags.extract($0).contains(tag) }
         } } ?? model.transactions
-        let sections = TransactionSection.grouped(listed, accountID: accountID, search: search,
+        let offBudget = Set((model.overview?.accounts ?? []).filter(\.offbudget).map(\.id))
+        let missing = listed.filter { (accountID == nil || $0.accountId == accountID) && $0.needsCategory(offBudget: offBudget) }
+        let missingCount = search.isEmpty ? missing.count : TransactionSection.grouped(missing, search: search,
+            currency: model.currency).reduce(0) { $0 + $1.transactions.count }
+        let sections = TransactionSection.grouped(uncategorizedOnly ? missing : listed, accountID: accountID, search: search,
                                                   unclearedOnly: unclearedOnly, currency: model.currency, limit: shownCount)
         let hasMore = sections.reduce(0) { $0 + $1.transactions.count } == shownCount
-        let offBudget = Set((model.overview?.accounts ?? []).filter(\.offbudget).map(\.id))
         let unclearedCount = listed.reduce(0) { count, transaction in
             !transaction.isChild && !transaction.cleared && (accountID == nil || transaction.accountId == accountID) ? count + 1 : count
         }
         return ThemedList {
             if let account { AccountBalanceHeader(account: account, currency: model.currency) }
-            if unclearedOnly || !listed.isEmpty { filterBar(unclearedCount: unclearedCount) }
+            if unclearedOnly || uncategorizedOnly || !listed.isEmpty { filterBar(unclearedCount: unclearedCount, missing: missingCount) }
             if let error = model.errorMessage { Section { ErrorNotice(message: error) { Task { await model.refresh() } } } }
             if let accountID { BankSyncNotice(accountID: accountID) }
             if let account, let reconciliation { ReconcilingBanner(account: account, reconciliation: reconciliation) }
             // Scheduled transactions are not in the register yet, so the uncleared filter leaves them out.
             let upcoming = model.upcoming.filter { scheduled in
-                tag == nil && !unclearedOnly && (accountID == nil || scheduled.accountId == accountID)
+                tag == nil && !uncategorizedOnly && !unclearedOnly && (accountID == nil || scheduled.accountId == accountID)
                     && (search.isEmpty || scheduled.title.localizedCaseInsensitiveContains(search)
                         || (scheduled.categoryName ?? "").localizedCaseInsensitiveContains(search))
             }
@@ -65,11 +70,17 @@ struct TransactionsView: View {
                     ForEach(upcoming) { scheduled in
                         Button { selectedScheduled = scheduled } label: {
                             ScheduledTransactionRow(scheduled: scheduled, currency: model.currency)
-                        }.buttonStyle(.plain).disabled(model.isBusy)
+                        }.buttonStyle(.plain).disabled(model.isBusy || model.writesBlocked)
                     }
                 }
             }
-            if sections.isEmpty && upcoming.isEmpty && unclearedOnly && search.isEmpty {
+            if sections.isEmpty && uncategorizedOnly && search.isEmpty {
+                ContentUnavailableView {
+                    Label("Everything is categorized", systemImage: "checkmark.circle")
+                } actions: {
+                    Button("Show All Transactions") { uncategorizedOnly = false }
+                }
+            } else if sections.isEmpty && upcoming.isEmpty && unclearedOnly && search.isEmpty {
                 ContentUnavailableView {
                     Label("All cleared", systemImage: "checkmark.circle")
                 } description: {
@@ -88,7 +99,9 @@ struct TransactionsView: View {
                                 TransactionRow(transaction: transaction, currency: model.currency,
                                                missingCategories: transaction.missingCategories(offBudget: offBudget))
                             }.buttonStyle(.plain)
-                            ClearedToggle(transaction: transaction)
+                            if uncategorizedOnly && transaction.canQuickCategorize {
+                                CategorizeButton(transaction: transaction, selection: $categorizing)
+                            } else { ClearedToggle(transaction: transaction) }
                         }
                         .contextMenu { quickActions(transaction) }
                     }
@@ -104,6 +117,8 @@ struct TransactionsView: View {
             }
             Section { SyncFooter() }.listRowBackground(Color.clear)
         }
+        .modifier(QuickCategorization(selection: $categorizing, remaining: missingCount))
+        .onChange(of: uncategorizedOnly) { shownCount = TransactionSection.pageSize }
         .onChange(of: search) { shownCount = TransactionSection.pageSize }
         .onChange(of: unclearedOnly) { shownCount = TransactionSection.pageSize }
         .navigationTitle(accountName ?? "Transactions")
@@ -112,18 +127,18 @@ struct TransactionsView: View {
             if accountID != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Reconcile", systemImage: "checkmark.seal") { showsReconcile = true }
-                        .disabled(model.isBusy || account == nil || account?.closed == true)
+                        .disabled(model.isBusy || model.writesBlocked || account == nil || account?.closed == true)
                 }
                 ToolbarItem(placement: .topBarTrailing) { accountMenu }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Add transaction", systemImage: "plus") { isAdding = true }
-                    .disabled(model.isBusy || model.overview?.openAccounts.isEmpty != false)
+                    .disabled(model.isBusy || model.writesBlocked || model.overview?.openAccounts.isEmpty != false)
             }
         }
         .refreshable {
             if let accountID { await model.refreshAccounts(accountID: accountID) }
-            else { await model.refresh() }
+            else { await model.pullToRefresh() }
         }
         .sheet(isPresented: $isAdding) { TransactionEditor(accountID: accountID) }
         .sheet(isPresented: $showsReconcile) { if let accountID { ReconcileSheet(accountID: accountID) } }
@@ -217,7 +232,7 @@ struct TransactionsView: View {
                 Button("Delete", systemImage: "trash", role: .destructive) { deleting = transaction }
             }
         }
-        .disabled(model.isBusy)
+        .disabled(model.isBusy || model.writesBlocked)
     }
 
     private func viewSchedule(_ id: String) {
@@ -234,15 +249,20 @@ struct TransactionsView: View {
 
     /// Actual's mobile account menu.
     /// Quick filters, as the budget shows them. Uncleared turns on and off, with how many transactions it shows.
-    private func filterBar(unclearedCount: Int) -> some View {
+    private func filterBar(unclearedCount: Int, missing: Int) -> some View {
         Section {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     FilterChip(title: "Uncleared", count: unclearedCount, isSelected: unclearedOnly,
                                countLabel: Text("^[\(unclearedCount) transaction](inflect: true)")) {
-                        withAnimation(.snappy) { unclearedOnly.toggle() }
+                        withAnimation(.snappy) { uncategorizedOnly = false; unclearedOnly.toggle() }
                     }
                     .accessibilityIdentifier("transactions.uncleared")
+                    FilterChip(title: "Uncategorized", count: missing, tint: ActualTheme.warning, isSelected: uncategorizedOnly,
+                               countLabel: Text("^[\(missing) transaction](inflect: true)")) {
+                        withAnimation(.snappy) { unclearedOnly = false; uncategorizedOnly.toggle() }
+                    }
+                    .accessibilityIdentifier("transactions.uncategorized")
                 }
             }
             .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
@@ -267,7 +287,7 @@ struct TransactionsView: View {
                 Button("Close Account", systemImage: "archivebox", role: .destructive) { closing = true }
             }
         }
-        .disabled(model.isBusy || account == nil)
+        .disabled(model.isBusy || model.writesBlocked || account == nil)
     }
 }
 

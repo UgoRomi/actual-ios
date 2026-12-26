@@ -10,6 +10,14 @@ import Foundation
         let model = AppModel(engine: try EngineClient(dataDirectory: directory, resourceDirectory: resources, useKeychain: false))
         try require(await model.perform(.demo), "The demo budget did not open")
         guard let account = model.overview?.openAccounts.first else { throw EngineFailure("No demo account") }
+        guard let overview = model.overview, let key = overview.paymentAccountKey,
+              let secondAccount = overview.openAccounts.dropFirst().first else { throw EngineFailure("Missing budget defaults") }
+        try require(overview.paymentAccount(preferred: secondAccount.id, register: nil) == secondAccount.id, "Use preferred account")
+        try require(overview.paymentAccount(preferred: secondAccount.id, register: account.id) == account.id, "Account register wins")
+        try require(overview.paymentAccount(preferred: "closed", register: nil).isEmpty, "Unavailable default requires selection")
+        var another = overview
+        another.localBudgetId = "different-file"
+        try require(another.paymentAccountKey != key, "Account defaults must be per budget")
         let rows = model.transactions.filter { $0.accountId == account.id && $0.canEdit && !$0.isReconciled && !$0.isTransfer }
         guard rows.count >= 2 else { throw EngineFailure("Too few demo transactions") }
 
@@ -45,6 +53,17 @@ import Foundation
         try require(added, "Adding failed: \(model.errorMessage ?? "")")
         try require(shown(model, id)?.payeeName == "Optimistic café", "The saved transaction should keep its ID")
         print("PASS: a new transaction shows at once and keeps its ID")
+
+        let category = model.budget!.expenseCategories.first { !$0.hidden }!
+        let assign: [String: JSONValue] = ["id": .string(id), "categoryId": .string(category.id)]
+        try require(await model.perform(.categorizeTransaction, arguments: assign), "Quick categorization failed")
+        try require(shown(model, id)?.categoryId == category.id && shown(model, id)?.payeeName == "Optimistic café",
+                    "Only the category should change")
+        try require(!(await model.perform(.categorizeTransaction, arguments: assign)), "Reject a stale picker")
+        try require(await model.perform(.categorizeTransaction, arguments: ["id": .string(id), "previous": .string(category.id)]),
+                    "Undo failed")
+        try require(shown(model, id)?.categoryId == nil, "Undo should restore the uncategorized row")
+        print("PASS: quick categorization, stale picker and undo")
 
         // Deleting shows at once.
         guard let savedTransaction = shown(model, id) else { throw EngineFailure("Missing saved transaction") }
@@ -94,9 +113,11 @@ import Foundation
         // A rejected edit is undone and explained.
         var invalid = draft
         invalid.date = "not a date"
+        var dismissed = false
         let rejected = await model.edit(.saveTransaction, arguments: [
             "newId": .string(UUID().uuidString.lowercased()), "accountId": .string(account.id), "date": .string(invalid.date), "amount": .number(-1),
-        ], showing: .save(transactionCopy(invalid, id: "rejected")))
+        ], showing: .save(transactionCopy(invalid, id: "rejected"))) { dismissed = true }
+        try require(!dismissed, "A rejected save must keep its draft open")
         try require(!rejected && shown(model, "rejected") == nil, "A rejected edit should be undone")
         try require(model.errorMessage == "Choose a valid date.", "A rejected edit should explain why: \(model.errorMessage ?? "")")
         print("PASS: a rejected edit is undone and explained")

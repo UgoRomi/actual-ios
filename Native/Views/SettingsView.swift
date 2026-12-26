@@ -1,6 +1,27 @@
 import AuthenticationServices
 import SwiftUI
 
+private struct PaymentAccountPicker: View {
+    @AppStorage private var preferred: String
+    let accounts: [Account]
+
+    init(key: String, accounts: [Account]) {
+        _preferred = AppStorage(wrappedValue: "", key)
+        self.accounts = accounts
+    }
+
+    var body: some View {
+        Picker("Default payment account", selection: $preferred) {
+            Text("First open account").tag("")
+            if !preferred.isEmpty && !accounts.contains(where: { $0.id == preferred }) {
+                Text("Choose a replacement").tag(preferred).disabled(true)
+            }
+            ForEach(accounts) { account in Text(account.name).tag(account.id) }
+        }
+        .pickerStyle(.navigationLink)
+    }
+}
+
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -11,31 +32,34 @@ struct SettingsView: View {
             ThemedForm {
                 Section("Your budget") {
                     LabeledContent("Name", value: model.overview?.budgetName ?? "Actual")
+                    if let overview = model.overview, let key = overview.paymentAccountKey {
+                        PaymentAccountPicker(key: key, accounts: overview.openAccounts).id(key)
+                    }
                     LabeledContent("Currency", value: model.currency.isEmpty ? "Budget default (no symbol)" : model.currency)
                 }
                 Section {
                     Label(model.syncStatus, systemImage: "icloud")
                     if let date = model.lastSyncedAt {
-                        LabeledContent("Last synced") { Text(date, format: .dateTime.hour().minute()) }
+                        LabeledContent("Last synced") { Text(date, format: .dateTime.month().day().year().hour().minute()) }
                     }
                     Button { Task { await model.perform(.sync) } } label: {
                         HStack { Text("Sync now"); Spacer(); if model.isSyncingBudget { ProgressView() } }
-                    }.disabled(model.isBusy || model.isSyncingBudget || !model.canSyncBudget)
+                    }.disabled(model.isBusy || model.isSyncingBudget || !model.canSyncBudget || model.writesBlocked)
                     Button("Connect to a server") { showConnection = true }.disabled(model.isBusy)
                 } header: { Text("Sync") } footer: {
                     Text(model.canSyncBudget
                          ? "Your budget syncs when you open the app and after changes. Edits are saved on this device first. Sync now retries immediately."
                          : "This budget is saved only on this device. Open a budget from your server to sync it.")
                 }
-                if let error = model.syncErrorMessage { Section { ErrorNotice(message: error) } }
+                if !model.writesBlocked, let error = model.syncErrorMessage { Section { ErrorNotice(message: error) } }
                 if let error = model.errorMessage { Section { ErrorNotice(message: error) } }
                 if model.isBudgetOpen {
                     Section("Manage") {
                         NavigationLink { PayeesView() } label: { Label("Payees", systemImage: "person.2") }
                         NavigationLink { RulesView() } label: { Label("Rules", systemImage: "wand.and.rays") }
                         NavigationLink { TagsView() } label: { Label("Tags", systemImage: "number") }
-                    }
-                    formatting
+                    }.disabled(model.writesBlocked)
+                    formatting.disabled(model.writesBlocked)
                 }
                 Section {
                     NavigationLink { ThemesView() } label: {
@@ -109,6 +133,7 @@ struct ConnectionView: View {
     @State private var syncID = ""
     @State private var budgetPassword = ""
     @State private var connected = false
+    @State private var manualID = false
     @State private var validation: String?
 
     /// Before anyone signs in with OpenID, Actual confirms the server password.
@@ -125,7 +150,14 @@ struct ConnectionView: View {
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityLabel("Server address")
                         .onSubmit { if options == nil { checkServer() } }
-                        .onChange(of: serverURL) { options = nil }
+                        .onChange(of: serverURL) {
+                            options = nil
+                            connected = false
+                            manualID = false
+                            syncID = ""
+                            budgetPassword = ""
+                            password = ""
+                        }
                     if let options {
                         if options.methods.contains(.password) {
                             SecureField("Server password", text: $password)
@@ -160,26 +192,42 @@ struct ConnectionView: View {
                         }
                     }.disabled(model.isBusy)
                 }
-                Section {
-                    TextField("Budget sync ID", text: $syncID)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("Encryption password (if set)", text: $budgetPassword)
-                    Button("Download and open budget") {
-                        let identifier = syncID.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !identifier.isEmpty else { validation = "Enter or choose a budget sync ID."; return }
-                        validation = nil
-                        Task {
-                            if await model.perform(.download, arguments: ["syncId": .string(identifier), "password": .string(budgetPassword)]) { dismiss() }
-                        }
-                    }.disabled(syncID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                } header: { Text("Open a budget") } footer: {
-                    Text("Select a budget above, or enter its Sync ID from Actual’s Advanced settings. You can use an ID when your server cannot list budgets. The encryption password is separate from your server password.")
-                }.disabled(model.isBusy)
+                if connected || manualID {
+                    downloadSection
+                } else if serverURL.isEmpty {
+                    Button("Already signed in? Open by Sync ID") { manualID = true }
+                        .disabled(model.isBusy)
+                }
             }
             .navigationTitle("Connect to Actual").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.disabled(model.isBusy) } }
             .interactiveDismissDisabled(model.isBusy)
         }
+    }
+
+    private var downloadSection: some View {
+        Section {
+            if manualID || model.serverBudgets.isEmpty {
+                TextField("Budget sync ID", text: $syncID)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+            } else {
+                Button("Can’t find your budget?") { manualID = true }
+            }
+            SecureField("Encryption password (if set)", text: $budgetPassword)
+            Button("Download and open budget") {
+                let identifier = syncID.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !identifier.isEmpty else { validation = "Enter or choose a budget sync ID."; return }
+                validation = nil
+                Task {
+                    if await model.perform(.download, arguments: ["syncId": .string(identifier), "password": .string(budgetPassword)]) { dismiss() }
+                }
+            }.disabled(syncID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } header: { Text("Open a budget") } footer: {
+            if manualID || model.serverBudgets.isEmpty {
+                Text("Find the Sync ID in Actual’s Advanced settings.")
+            }
+            Text("The encryption password is separate from your server password.")
+        }.disabled(model.isBusy)
     }
 
     private var serverFooter: String {

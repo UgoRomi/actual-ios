@@ -45,6 +45,18 @@ struct Transaction: Decodable, Identifiable, Sendable {
         return transferAccountId != nil && categoryId == nil ? "Transfer" : categoryName ?? "Uncategorized"
     }
 
+    /// Match Actual's cleanup list, including transfers to off-budget accounts.
+    func needsCategory(offBudget: Set<String>) -> Bool {
+        guard !isChild, !offBudget.contains(accountId) else { return false }
+        if isParent { return (splits ?? []).contains { !$0.isTransfer && $0.categoryId == nil } }
+        return categoryId == nil && (transferAccountId.map(offBudget.contains) ?? true)
+    }
+
+    var canQuickCategorize: Bool {
+        canEdit && !isParent && !isTransfer && transferAccountId == nil && !isReconciled
+            && transferReconciled != true && notes != Self.reconciliationNotes && categoryId == nil
+    }
+
     /// What deleting this transaction does, as the confirmation explains it.
     var deleteMessage: String {
         switch (isReconciled, transferReconciled == true) {
@@ -209,24 +221,22 @@ struct CategoryEntry: Identifiable, Sendable {
     /// Newest first, as the register orders them, with a split's parts in its order.
     static func entries(_ transactions: [Transaction], filter: Filter, accounts: [Account]) -> [CategoryEntry] {
         let offBudget = Set(accounts.filter(\.offbudget).map(\.id))
-        func matches(category: String?, transferAccount: String?) -> Bool {
+        func matches(_ category: String?) -> Bool {
             switch filter {
             case .category(let id, _): return category == id
-            case .uncategorized:
-                // Actual's uncategorizedTransactions: a transfer counts only when it leaves the budget.
-                return category == nil && (transferAccount == nil || offBudget.contains(transferAccount!))
+            case .uncategorized: return category == nil
             }
         }
         return transactions.flatMap { transaction -> [CategoryEntry] in
             guard !transaction.isChild else { return [] }
             if case .category(_, let month) = filter, !transaction.date.hasPrefix(month) { return [] }
-            if case .uncategorized = filter, offBudget.contains(transaction.accountId) { return [] }
+            if case .uncategorized = filter, !transaction.needsCategory(offBudget: offBudget) { return [] }
             if transaction.isParent {
                 // Transfers inside a split are left to Actual, which links them to another account.
-                return (transaction.splits ?? []).filter { !$0.isTransfer && matches(category: $0.categoryId, transferAccount: nil) }
+                return (transaction.splits ?? []).filter { !$0.isTransfer && matches($0.categoryId) }
                     .map { CategoryEntry(transaction: transaction, part: $0) }
             }
-            return matches(category: transaction.categoryId, transferAccount: transaction.transferAccountId)
+            return matches(transaction.categoryId)
                 ? [CategoryEntry(transaction: transaction, part: nil)] : []
         }
     }

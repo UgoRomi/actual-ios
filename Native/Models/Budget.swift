@@ -28,7 +28,9 @@ struct BudgetHeadline: Sendable {
             case .surplus:
                 (title, systemImage, hint) = ("Available to budget", "tray.and.arrow.down.fill", "Assign it to categories")
             case .balanced:
-                (title, systemImage, hint) = ("Fully budgeted", "checkmark.circle.fill", nil)
+                (title, systemImage, hint) = budget.overspent.isEmpty
+                    ? ("Fully budgeted", "checkmark.circle.fill", nil)
+                    : ("All funds assigned", "tray.fill", nil)
             case .deficit:
                 // The overbudgeted banner below already offers to cover it.
                 (title, systemImage, hint) = ("Over budget", "exclamationmark.triangle.fill", nil)

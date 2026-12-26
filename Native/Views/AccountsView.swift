@@ -27,7 +27,7 @@ struct AccountsView: View {
             .navigationTitle("Accounts")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Add account", systemImage: "plus") { addingAccount = true }.disabled(model.isBusy)
+                    Button("Add account", systemImage: "plus") { addingAccount = true }.disabled(model.isBusy || model.writesBlocked)
                 }
                 ToolbarItem(placement: .topBarTrailing) { SettingsButton() }
             }

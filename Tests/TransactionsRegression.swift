@@ -73,6 +73,12 @@ import SQLite3
         precondition(food[1].transaction.id == "split", "A part opens its whole split")
         let uncategorized = CategoryEntry.entries(listed, filter: .uncategorized, accounts: accounts)
         precondition(uncategorized.map(\.id) == ["none", "part-none", "off-transfer"], "\(uncategorized.map(\.id))")
+        let cleanup = listed.filter { $0.needsCategory(offBudget: ["off"]) }
+        precondition(cleanup.map(\.id) == ["none", "split", "off-transfer"])
+        precondition(cleanup.filter(\.canQuickCategorize).map(\.id) == ["none"])
+        var reconciled = transaction("locked")
+        reconciled.reconciled = true
+        precondition(!reconciled.canQuickCategorize)
         print("PASS: category and uncategorized lists include split parts and skip on-budget transfers and off-budget accounts")
 
         // The register marks missing categories, but not on transfers, reconciliation adjustments, or off-budget accounts.

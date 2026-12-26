@@ -29,9 +29,14 @@ struct SchedulesView: View {
                                                              : "Try a different name, payee, or amount."))
                 }
                 ForEach(shown) { schedule in
-                    Button { editing = ScheduleEditRoute(schedule: schedule) } label: { row(schedule) }
-                        .buttonStyle(.plain)
-                        .contextMenu { actions(schedule) }
+                    HStack {
+                        Button { editing = ScheduleEditRoute(schedule: schedule) } label: { row(schedule) }
+                            .buttonStyle(.plain)
+                        Menu("Schedule actions", systemImage: "ellipsis.circle") { actions(schedule) }
+                            .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    }
+                        .disabled(model.isBusy || model.writesBlocked)
+                        .contextMenu { if !model.writesBlocked { actions(schedule) } }
                         .swipeActions {
                             Button("Delete", systemImage: "trash", role: .destructive) { deleting = schedule }
                         }
@@ -48,12 +53,12 @@ struct SchedulesView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Add schedule", systemImage: "plus") { editing = ScheduleEditRoute(schedule: nil) }
-                        .disabled(model.isBusy)
+                        .disabled(model.isBusy || model.writesBlocked)
                 }
                 ToolbarItem(placement: .topBarTrailing) { upcomingMenu }
                 ToolbarItem(placement: .topBarTrailing) { SettingsButton() }
             }
-            .refreshable { await model.refresh(); await load() }
+            .refreshable { await model.pullToRefresh(); await load() }
             .task(id: model.dataRevision) { await load() }
             .sheet(item: $editing) { route in ScheduleEditor(schedule: route.schedule) }
             .confirmationDialog("Delete this schedule?", isPresented: $deleting.isPresent, titleVisibility: .visible,
@@ -79,7 +84,7 @@ struct SchedulesView: View {
                 Text("End of the current month").tag("currentMonth")
             }
         }
-        .disabled(model.isBusy)
+        .disabled(model.isBusy || model.writesBlocked)
     }
 
     private func load() async {
@@ -183,7 +188,7 @@ struct ScheduleLinkSheet: View {
                     }
                 }
             }
-            .disabled(model.isBusy)
+            .disabled(model.isBusy || model.writesBlocked)
             .navigationTitle("Link Schedule").navigationBarTitleDisplayMode(.inline)
             .searchable(text: $search, prompt: "Name, payee, account, or amount")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }

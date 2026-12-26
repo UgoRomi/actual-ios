@@ -212,6 +212,7 @@ async function overview() {
   }
   return {
     cloudFileId: getPrefs()?.cloudFileId ?? null,
+    localBudgetId: getPrefs()?.id ?? null,
     budgetName: getPrefs()?.budgetName || "Budget",
     currencyCode: /^[A-Z]{3}$/.test(preferences.defaultCurrencyCode || "")
       ? preferences.defaultCurrencyCode
@@ -410,7 +411,7 @@ async function editable(id: string, allowReconciled: boolean, allowReconciledTra
 async function perform(method: string, args: Obj): Promise<unknown> {
   if (
     [
-      "saveTransaction", "deleteTransaction", "duplicateTransaction", "budget", "sync", "syncAccounts", "setCleared",
+      "categorizeTransaction", "saveTransaction", "deleteTransaction", "duplicateTransaction", "budget", "sync", "syncAccounts", "setCleared",
       "unlockTransaction", "createReconciliationTransaction", "finishReconciliation", "saveTargets",
       "applyTargets", "budgetAction", "saveSplit", "commitImport", ...managementMethods, ...scheduleWrites, ...ruleWrites,
       ...reportWrites,
@@ -628,6 +629,24 @@ async function perform(method: string, args: Obj): Promise<unknown> {
         notes: ruled.notes ?? "",
         cleared: Boolean(ruled.cleared),
       };
+    }
+    case "categorizeTransaction": {
+      const id = text(args.id);
+      const row = await editable(id, false, false);
+      const previous = text(args.previous) || null;
+      const category = text(args.categoryId) || null;
+      if (row.transfer_id || (row.category ?? null) !== previous || Boolean(category) === Boolean(previous))
+        throw new Error("This transaction changed. Review it before changing its category.");
+      const account = (await lib.send("accounts-get")).find((a) => a.id === row.account);
+      if (!account || account.offbudget) throw new Error("Choose an on-budget transaction.");
+      if (category && !(await lib.send("api/categories-get", {})).some((c) => c.id === category))
+        throw new Error("This category no longer exists.");
+      await lib.send("transactions-batch-update", {
+        // Actual clears nullable fields with null, even though its entity type uses optional keys.
+        updated: [{ id, ...Object.fromEntries([["category", category]]) }],
+        learnCategories: Boolean(category) && (await learnsCategories()),
+      });
+      return {};
     }
     case "saveTransaction": {
       const id = text(args.id);

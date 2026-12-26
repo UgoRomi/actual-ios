@@ -63,7 +63,7 @@ struct ReportsView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) { SettingsButton() }
             }
-            .refreshable { await model.refresh(); await load() }
+            .refreshable { await model.pullToRefresh(); await load() }
             .task(id: model.dataRevision) { await load() }
             .navigationDestination(for: ReportRoute.self) { route in
                 ReportDetailView(widget: route.widget, earliestMonth: route.earliestMonth)
@@ -110,9 +110,19 @@ struct ReportCard: View {
 
     var body: some View {
         card
+            .overlay(alignment: .topTrailing) {
+                if widget.isEditable && !model.writesBlocked {
+                    Button { isEditing = true } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Edit \(widget.title)")
+                }
+            }
             .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 22))
             .contextMenu {
-                if widget.isEditable {
+                if widget.isEditable && !model.writesBlocked {
                     Button(widget.editTitle, systemImage: "slider.horizontal.3") { isEditing = true }
                 }
             }
@@ -123,6 +133,7 @@ struct ReportCard: View {
         switch widget.kind {
         case .markdown:
             MarkdownBlocks(content: widget.content ?? "", alignment: widget.textAlign ?? "left")
+                .padding(.trailing, 30)
                 .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(ActualTheme.surface, in: RoundedRectangle(cornerRadius: 22))
         case .other:

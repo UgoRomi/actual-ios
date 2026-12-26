@@ -89,7 +89,7 @@ struct MoveMoneyForm: View {
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Transfer") { submit() }.bold().disabled(model.isBusy)
+                Button("Transfer") { submit() }.bold().disabled(model.isBusy || model.writesBlocked)
             }
         }
         .onAppear {
@@ -165,7 +165,7 @@ struct HoldForm: View {
                     }
                     validation = nil
                     Task { if await model.budgetAction(.hold(amount: cents), month: month) { onDone() } }
-                }.bold().disabled(model.isBusy)
+                }.bold().disabled(model.isBusy || model.writesBlocked)
             }
         }
         .onAppear {
@@ -244,7 +244,7 @@ struct EnvelopeSummarySheet: View {
                         if toBudget == 0 && summary.forNextMonth == 0 {
                             Text("No actions available").foregroundStyle(.secondary)
                         }
-                    }.disabled(model.isBusy)
+                    }.disabled(model.isBusy || model.writesBlocked)
                 }
                 if let error = model.errorMessage { Section { ErrorNotice(message: error) } }
             }
@@ -344,8 +344,12 @@ struct BudgetBanners: View {
                     "\(overspent.count) overspent \(overspent.count == 1 ? "category" : "categories") (\(Money.formatted(total, currency: model.currency)))",
                     systemImage: "exclamationmark.triangle.fill",
                     // Tracking budgets have no money to move, as in Actual.
-                    action: budget.budgetType == .envelope ? "Cover" : nil
-                ) { onOpen(.overspent) }
+                    action: budget.budgetType == .envelope && !model.writesBlocked ? "Cover" : nil
+                ) {
+                    if overspent.count == 1, let category = overspent.first {
+                        onOpen(.move(.cover(category: category.id)))
+                    } else { onOpen(.overspent) }
+                }
             }
             let uncategorized = CategoryEntry.entries(model.transactions, filter: .uncategorized,
                                                       accounts: model.overview?.accounts ?? [])
@@ -358,7 +362,7 @@ struct BudgetBanners: View {
             }
             if budget.budgetType == .envelope, let toBudget = budget.toBudget, toBudget < 0 {
                 banner("You have budgeted more than your available funds", systemImage: "arrow.down.circle.fill",
-                       action: "Cover") { onOpen(.move(.coverOverbudgeted)) }
+                       action: model.writesBlocked ? nil : "Cover") { onOpen(.move(.coverOverbudgeted)) }
             }
         }
     }

@@ -86,7 +86,7 @@ struct ReconcilingBanner: View {
                     }.buttonStyle(.glassProminent)
                 }
             }.padding(.vertical, 6)
-        }.disabled(model.isBusy)
+        }.disabled(model.isBusy || model.writesBlocked)
     }
 
     private func money(_ value: Int) -> String { Money.formatted(value, currency: model.currency) }
@@ -116,7 +116,7 @@ struct ClearedToggle: View {
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
-        .disabled(model.isBusy)
+        .disabled(model.isBusy || model.writesBlocked)
         .accessibilityLabel(transaction.isReconciled ? "Unlock reconciled transaction"
                             : transaction.cleared ? "Mark uncleared" : "Mark cleared")
         .confirmationDialog("Unlock this transaction?", isPresented: $confirmsUnlock, titleVisibility: .visible) {

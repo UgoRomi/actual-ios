@@ -18,14 +18,32 @@ struct TransactionEditor: View {
     @State private var validation: String?
     @State private var showDeleteConfirmation = false
     @State private var confirmsReconciledSave = false
-    @State private var initialized = false
+    @State private var saving = false
+    @State private var saveFailure: String?
+    @State private var confirmDiscard = false
+    @State private var initialDraft: Draft?
+
+    private struct Draft: Equatable {
+        let amount, account, payee, transfer, category, notes: String
+        let date: Date
+        let outflow, cleared: Bool
+        let splits: [SplitDraft]
+    }
+
+    private var draft: Draft {
+        Draft(amount: amount, account: account, payee: payee, transfer: transferAccount,
+              category: category, notes: notes, date: date, outflow: isOutflow, cleared: cleared, splits: splits)
+    }
+
+    private var hasChanges: Bool { initialDraft != nil && initialDraft != draft }
+
     /// A split's parts, in the transaction's direction. Empty for an ordinary transaction.
     @State private var splits: [SplitDraft] = []
     /// A payee a rule chose, which should not run rules again.
     @State private var ruledPayee: String?
     @State private var ruleDraft: RuleEditRoute?
 
-    private var editable: Bool { transaction?.canEdit ?? true }
+    private var editable: Bool { !model.writesBlocked && (transaction?.canEdit ?? true) }
     /// The latest load: this transaction, or a transfer's linked transaction,
     /// may have been reconciled since the editor opened.
     private var current: Transaction? {
@@ -66,9 +84,9 @@ struct TransactionEditor: View {
                 if !editable {
                     Section {
                         Label("View only", systemImage: "lock")
-                        Text(transaction?.transferInSplit == true
+                        Text(model.overview?.syncWarning?.message ?? (transaction?.transferInSplit == true
                              ? "This transfer is linked to part of a split transaction. Edit it in the Actual web or desktop app."
-                             : "This split includes a transfer. Edit it in the Actual web or desktop app.")
+                             : "This split includes a transfer. Edit it in the Actual web or desktop app."))
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 } else if isReconciled {
@@ -97,7 +115,7 @@ struct TransactionEditor: View {
                         ForEach(model.overview?.accounts.filter { !$0.closed || $0.id == account } ?? []) { item in
                             Text(item.name).tag(item.id)
                         }
-                    }
+                    }.accessibilityIdentifier("transaction-account")
                     DateRow(date: $date)
                     NavigationLink {
                         PayeePicker(selection: $payee, transferAccount: $transferAccount,
@@ -120,7 +138,7 @@ struct TransactionEditor: View {
                 splitSection.disabled(!editable || model.isBusy)
                 if let validation { Section { Text(validation).foregroundStyle(ActualTheme.negative) } }
                 if let error = model.errorMessage { Section { ErrorNotice(message: error) } }
-                if let transaction {
+                if let transaction, !model.writesBlocked {
                     // As Actual's register: a rule for transactions like this saved one.
                     Section {
                         Button("Create Rule from Transaction", systemImage: "wand.and.rays") {
@@ -147,15 +165,28 @@ struct TransactionEditor: View {
             .navigationTitle(transaction == nil ? "New transaction" : "Transaction")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(editable ? "Cancel" : "Done") { dismiss() }.disabled(model.isBusy) }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(editable ? "Cancel" : "Done") {
+                        if hasChanges { confirmDiscard = true } else { dismiss() }
+                    }.disabled(model.isBusy || saving)
+                }
                 if editable {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") { if isReconciled || isTransferReconciled { confirmsReconciledSave = true } else { save() } }
-                            .bold().disabled(model.isBusy)
+                            .bold().disabled(model.isBusy || saving)
                     }
                 }
             }
-            .interactiveDismissDisabled(model.isBusy)
+            .disabled(saving)
+            .overlay { if saving { ProgressView("Saving…").padding().glassEffect() } }
+            .interactiveDismissDisabled(model.isBusy || saving || hasChanges)
+            .confirmationDialog("Discard changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Discard changes", role: .destructive) { dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            }
+            .alert("Transaction wasn’t saved", isPresented: $saveFailure.isPresent) {
+                Button("Review draft") { saveFailure = nil }
+            } message: { Text(saveFailure ?? "") }
             .sheet(item: $ruleDraft) { route in RuleEditor(rule: route.rule) }
             .confirmationDialog("Delete this transaction?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
                 Button("Delete transaction", role: .destructive) {
@@ -192,7 +223,7 @@ struct TransactionEditor: View {
                 "accountId": .string(sent.account), "date": .string(sent.date), "payeeId": .string(payeeID),
                 "categoryId": sent.category.isEmpty ? .null : .string(sent.category), "amount": .number(sent.amount),
                 "notes": .string(sent.notes), "cleared": .bool(sent.cleared),
-            ]), payee == chosen else { return }
+            ]), payee == chosen, !saving else { return }
             if ruled.payeeId != payeeID, let renamed = model.overview?.payees.first(where: { $0.id == ruled.payeeId }) {
                 ruledPayee = renamed.name
                 payee = renamed.name
@@ -345,9 +376,13 @@ struct TransactionEditor: View {
     private var deleteMessage: String { current?.deleteMessage ?? "" }
 
     private func initialize() {
-        guard !initialized else { return }
-        initialized = true
-        account = transaction?.accountId ?? accountID ?? model.overview?.openAccounts.first?.id ?? ""
+        guard initialDraft == nil else { return }
+        defer { initialDraft = draft }
+        let preferred = model.overview?.paymentAccountKey.flatMap { UserDefaults.standard.string(forKey: $0) } ?? ""
+        account = transaction?.accountId ?? model.overview?.paymentAccount(preferred: preferred, register: accountID) ?? ""
+        if account.isEmpty && !preferred.isEmpty {
+            validation = "Your default account is unavailable. Choose an account here or change the default in Settings."
+        }
         guard let transaction else { return }
         amount = Money.editable(abs(transaction.amount))
         isOutflow = transaction.amount < 0
@@ -440,10 +475,19 @@ struct TransactionEditor: View {
             }
         }
         let commandArguments = arguments
-        // As in Actual's mobile app, close right away; a failure shows in the register.
-        let previewed = shown, command = method
-        Task { await model.edit(command, arguments: commandArguments, showing: .save(previewed)) }
-        dismiss()
+        // Preserve the actual form (including split lines) until the local write commits.
+        // Never wait for balance feedback, a reload or a server round trip to dismiss.
+        guard !saving else { return }
+        saving = true
+        Task {
+            let saved = await model.edit(method, arguments: commandArguments, showing: .save(shown)) {
+                dismiss()
+            }
+            if !saved {
+                saving = false
+                saveFailure = model.errorMessage ?? "Try again when the current operation finishes."
+            }
+        }
     }
 
     /// The saved transaction as the register will show it, until the engine reloads it.
@@ -502,7 +546,7 @@ private struct DateRow: View {
 }
 
 /// A split part being edited. Existing parts keep their ID, so saving updates them.
-struct SplitDraft: Identifiable {
+struct SplitDraft: Identifiable, Equatable {
     let id: String
     /// Set for a part already saved.
     let savedID: String?

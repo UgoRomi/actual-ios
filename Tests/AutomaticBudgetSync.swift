@@ -156,7 +156,9 @@ private struct RemoteTransaction: Decodable {
         try require(await model.perform(.saveTransaction, arguments: transaction(fixture, id: saved.id, amount: -5678)), "Amount edit failed")
         try await until("offline sync after amount edit") { !model.isSyncingBudget }
         _ = try await control("online")
-        try require(await model.perform(.sync), "Sync after concurrent edits failed: \(model.syncErrorMessage ?? "none")")
+        await model.pullToRefresh()
+        try require(model.refreshNotice == "Budget synced just now" && model.syncErrorMessage == nil,
+                    "Pull should synchronize concurrent edits")
         let merged = try await remoteTransaction(saved.id)
         try require(merged.amount == -5678 && merged.notes == "Remote note", "A local edit overwrote another device's change: \(merged)")
         try require(model.snapshot?.transactions.first { $0.id == saved.id }?.notes == "Remote note", "Local view missed the remote note")

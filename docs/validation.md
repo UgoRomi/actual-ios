@@ -469,3 +469,14 @@ The new migration adds dashboard page ordering. The reports test places a second
 With core, API and sync server built from the same tag, `node Engine/typecheck.mjs`, `./scripts/test-engine.sh`, `./scripts/test-sync.sh`, `./scripts/test-auto-sync.sh`, `./scripts/test-bank-sync.sh` and `./scripts/test-openid.sh` passed using disposable budgets and local fixtures.
 
 `./scripts/build.sh` built the iOS simulator app.
+
+## UX audit follow-up
+
+The [December iPhone audit](ux-audit.md) describes the earlier UI. The transaction editor now retains its form until the local write succeeds, then closes before the register reload and server sync. This preserves a rejected draft without storing financial data in a separate draft file.
+
+- `node Engine/typecheck.mjs` and `scripts/test-engine.sh` passed. The added cases cover per-budget account choices, guarded category updates, stale picker rejection, Undo and keeping the editor open after a rejected write.
+- `scripts/test-transactions.sh` passed, including eligibility for quick categorization, split handling and the 10,000-row register fixture.
+- `scripts/test-auto-sync.sh` and `scripts/test-openid.sh` passed with disposable servers. Pulling to refresh retrieved another device’s edits. The bank fixture checked that budget sync runs before imports.
+- The demo on iPhone 17 with iOS 26.5 passed budget navigation and filtering, calculator entry, schedules, categorization and Undo, reconciliation, upcoming transactions and the category spending link. A separate walkthrough verified the default payment account, discard confirmation and opening the report editor directly from a widget.
+
+Still to check by hand are VoiceOver announcements, larger text, the read-only warning on iPad and the revised sign-in layout against a configured server.

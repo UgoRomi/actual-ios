@@ -89,6 +89,7 @@ struct CategoryPicker: View {
     @Binding var selection: String
     let groups: [CategoryGroup]
     var month: String? = nil
+    var allowsUncategorized = true
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
@@ -118,7 +119,7 @@ struct CategoryPicker: View {
 
     var body: some View {
         ThemedList {
-            if query.isEmpty { Section { choice("Uncategorized", id: "") } }
+            if allowsUncategorized && query.isEmpty { Section { choice("Uncategorized", id: "") } }
             ForEach(matches) { group in
                 Section(group.name) {
                     ForEach(group.categories) { category in choice(category.name, id: category.id) }

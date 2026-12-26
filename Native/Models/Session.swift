@@ -70,6 +70,7 @@ enum OpenIDCallback {
 
 /// The open budget's metadata, accounts with balances, and payees.
 struct BudgetOverview: Decodable, Sendable {
+    var localBudgetId: String? = nil
     let budgetName: String
     let cloudFileId: String?
     let currencyCode: String
@@ -81,6 +82,16 @@ struct BudgetOverview: Decodable, Sendable {
     /// Payees that pickers list first, as Actual's "Suggested Payees": favorites, then common payees.
     var suggestedPayeeIds: [String] = []
     var tags: [Tag] = []
+
+    /// Local settings follow the budget file, independent of its display name.
+    var paymentAccountKey: String? { localBudgetId.map { "paymentAccount.\($0)" } }
+
+    func paymentAccount(preferred: String, register: String?) -> String {
+        if let register { return register }
+        if preferred.isEmpty { return openAccounts.first?.id ?? "" }
+        // Never silently switch accounts if the user's chosen account was closed or deleted.
+        return openAccounts.contains { $0.id == preferred } ? preferred : ""
+    }
 
     var openAccounts: [Account] { accounts.filter { !$0.closed } }
 }

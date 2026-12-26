@@ -52,6 +52,7 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .safeAreaInset(edge: .top, spacing: 0) { SyncNotice() }
         .onChange(of: accounts.map(\.id)) { _, ids in
             // A closed or deleted account leaves the sidebar; show the rest of the accounts.
             if case .account(let id) = tab, !ids.contains(id) { tab = .accounts }
@@ -175,6 +176,47 @@ struct SettingsButton: View {
     }
 }
 
+private struct SyncNotice: View {
+    @Environment(AppModel.self) private var model
+    @State private var details = false
+
+    var body: some View {
+        Group {
+            status
+        }
+        .sheet(isPresented: $details) {
+            NavigationStack {
+                ScrollView { SyncFooter().padding() }
+                    .navigationTitle("Sync status").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { Button("Done") { details = false } }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        if let warning = model.overview?.syncWarning {
+            Button { details = true } label: {
+                Label(warning.kind == .newerVersion ? "Update required · Read only" : "Review sync issue · Read only",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .frame(maxWidth: .infinity).padding(10).background(.regularMaterial)
+            }
+        } else if model.syncErrorMessage != nil {
+            Button { details = true } label: {
+                Label("Sync needs attention · View details", systemImage: "exclamationmark.icloud")
+                    .frame(maxWidth: .infinity).padding(10).background(.regularMaterial)
+            }
+        } else if let notice = model.refreshNotice {
+            Text(notice).font(.subheadline)
+                .frame(maxWidth: .infinity).padding(8).background(.regularMaterial)
+                .task(id: notice) {
+                    try? await Task.sleep(for: .seconds(3))
+                    if !Task.isCancelled { model.refreshNotice = nil }
+                }
+        }
+    }
+}
+
 struct SyncFooter: View {
     @Environment(AppModel.self) private var model
     @State private var confirmsWarning = false
@@ -193,7 +235,7 @@ struct SyncFooter: View {
                         }
                 }
             }
-            if let error = model.syncErrorMessage {
+            if !model.writesBlocked, let error = model.syncErrorMessage {
                 ErrorNotice(message: error) { Task { await model.perform(.sync) } }
             }
             Label(model.syncStatus, systemImage: model.syncStatus == "Sync needs attention" ? "exclamationmark.icloud" : "internaldrive")

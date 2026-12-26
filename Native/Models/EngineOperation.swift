@@ -8,7 +8,7 @@ enum BudgetPart: CaseIterable, Sendable {
 /// Reads, bank refresh and session management have their own request paths.
 enum EngineOperation: String, CaseIterable, Sendable {
     case open, download, demo, sync
-    case saveTransaction, saveSplit, deleteTransaction, duplicateTransaction, setCleared, unlockTransaction
+    case categorizeTransaction, saveTransaction, saveSplit, deleteTransaction, duplicateTransaction, setCleared, unlockTransaction
     case createReconciliationTransaction, finishReconciliation
     case budget, saveTargets, applyTargets, budgetAction, commitImport, saveReportWidget
     case createCategoryGroup, updateCategoryGroup, deleteCategoryGroup, moveCategoryGroup

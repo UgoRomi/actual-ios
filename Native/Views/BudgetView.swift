@@ -34,7 +34,7 @@ struct BudgetView: View {
                             }
                         }.padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: 760).frame(maxWidth: .infinity)
                     }
-                    .refreshable { await model.refresh() }
+                    .refreshable { await model.pullToRefresh() }
                 }
             }
             .onGeometryChange(for: BudgetLayout.self) { BudgetLayout(width: $0.size.width) } action: { layout = $0 }
@@ -106,7 +106,7 @@ struct BudgetView: View {
             } description: {
                 Text("Add a category group to start planning your money.")
             } actions: {
-                Button("Add Category Group") { addingGroup = true }.buttonStyle(.glass)
+                Button("Add Category Group") { addingGroup = true }.buttonStyle(.glass).disabled(model.writesBlocked)
             }
         } else {
             categoryList(budget.expenseGroups(filter, showingHidden: showsHidden))
@@ -132,7 +132,7 @@ struct BudgetView: View {
                     if let budget = model.budget { categoriesContent(budget) }
                 }.padding(.leading, 12).padding(.trailing, 20).padding(.vertical, 12)
             }
-            .refreshable { await model.refresh() }
+            .refreshable { await model.pullToRefresh() }
         }
     }
 
@@ -152,7 +152,7 @@ struct BudgetView: View {
                 Toggle(isOn: $showsHidden) { Label("Show Hidden Categories", systemImage: "eye") }
             }
         }
-        .disabled(model.isBusy || model.budget == nil)
+        .disabled(model.isBusy || model.writesBlocked || model.budget == nil)
     }
 
     static func actionTitle(_ action: BudgetAction) -> String {
@@ -398,7 +398,10 @@ struct BudgetView: View {
         let budgeted = Money.formatted(group.budgeted, currency: model.currency)
         let balance = Money.formatted(group.balance, currency: model.currency)
         let name = HStack(spacing: 4) {
-            Text(group.name).lineLimit(2)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(group.name).lineLimit(2)
+                if filter != .all { Text("Whole group").font(.caption).foregroundStyle(.secondary) }
+            }
             if group.hidden { Image(systemName: "eye.slash").font(.caption).foregroundStyle(.secondary) }
             Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(.secondary)
         }
@@ -428,10 +431,11 @@ struct BudgetView: View {
                 }
             }
         }
+        .disabled(model.writesBlocked)
         .padding(.horizontal, 16)
         .opacity(group.hidden ? 0.6 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(group.name)\(group.hidden ? ", hidden" : ""), Budgeted \(budgeted), Balance \(balance)")
+        .accessibilityLabel("\(group.name)\(group.hidden ? ", hidden" : "")\(filter == .all ? "" : ", whole group"), Budgeted \(budgeted), Balance \(balance)")
         .accessibilityHint("Group options")
         .accessibilityIdentifier("group-header")
         .accessibilityAddTraits([.isHeader, .isButton])
@@ -459,8 +463,10 @@ struct BudgetView: View {
             .hoverEffect(.highlight)
             .opacity(category.hidden ? 0.5 : 1)
             .contextMenu {
-                Button("Edit Category", systemImage: "pencil") { managedCategory = category.id }
-                visibilityButton(category)
+                if !model.writesBlocked {
+                    Button("Edit Category", systemImage: "pencil") { managedCategory = category.id }
+                    visibilityButton(category)
+                }
             }
     }
 

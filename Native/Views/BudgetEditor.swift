@@ -25,11 +25,18 @@ struct BudgetEditor: View {
         NavigationStack(path: $path) {
             ThemedForm {
                 Section {
-                    AmountField(label: "Budgeted amount", text: $amount, placeholder: "Budgeted amount", focusesOnAppear: true)
+                    AmountField(label: "Budgeted amount", text: $amount, placeholder: "Budgeted amount", focusesOnAppear: !model.writesBlocked)
+                        .disabled(model.writesBlocked)
                 } header: { Text("Budgeted for \(month)") } footer: { Text("Set the total amount you want to budget for this category.") }
                 Section {
-                    LabeledContent("Spent") { MoneyText(value: category.spent, currency: model.currency) }
-                    LabeledContent("Available") { MoneyText(value: category.balance, currency: model.currency) }
+                    NavigationLink(value: BudgetRoute.transactions(.category(id: category.id, month: month), title: current.name)) {
+                        LabeledContent(current.isIncome ? "Received" : "Spent") {
+                            MoneyText(value: current.spent, currency: model.currency)
+                        }
+                    }
+                    .accessibilityHint("Show transactions this month")
+                    .accessibilityIdentifier("category-transactions")
+                    LabeledContent("Available") { MoneyText(value: current.balance, currency: model.currency) }
                     LabeledContent(category.isIncome ? "12-month average received" : "12-month average spent") {
                         switch average {
                         case .some(.some(let amount)): MoneyText(value: amount, currency: model.currency)
@@ -62,13 +69,14 @@ struct BudgetEditor: View {
                     if current.hasTargets {
                         Button("Apply Target", systemImage: "wand.and.stars") {
                             Task { if await model.applyTargets(month: month, categoryID: category.id) { dismiss() } }
-                        }.disabled(model.isBusy)
+                        }.disabled(model.isBusy || model.writesBlocked)
                     }
                 } header: {
                     Text("Targets")
                 } footer: {
                     if current.hasTargets { Text("Applying replaces the budgeted amount with what the targets ask for this month.") }
                 }
+                .disabled(model.writesBlocked)
                 Section("Budget actions") {
                     Button("Copy Last Month’s Budget", systemImage: "doc.on.doc") {
                         run(.copyLastMonthFor(category: category.id))
@@ -80,7 +88,7 @@ struct BudgetEditor: View {
                             }
                         }
                     } label: { Label("Set to Average", systemImage: "chart.line.flattrend.xyaxis") }
-                }.disabled(model.isBusy)
+                }.disabled(model.isBusy || model.writesBlocked)
                 Section {
                     // As in Actual's balance menu, a positive balance can move, and overspending can be covered.
                     if model.budget?.budgetType == .envelope {
@@ -102,15 +110,13 @@ struct BudgetEditor: View {
                         }))
                 } header: { Text("Balance") } footer: {
                     Text("With rollover, overspending carries into next month’s balance instead of reducing To Budget. It applies from this month onward.")
-                }.disabled(model.isBusy)
+                }.disabled(model.isBusy || model.writesBlocked)
                 Section {
-                    NavigationLink(value: BudgetRoute.transactions(.category(id: category.id, month: month), title: category.name)) {
-                        Label("Transactions", systemImage: "list.bullet.rectangle")
-                    }.accessibilityIdentifier("category-transactions")
                     NavigationLink(value: ManageCategoryRoute()) {
                         Label("Edit Category", systemImage: "pencil")
                     }
                 } footer: { Text("Rename, add notes, hide, reorder, move to another group, or delete.") }
+                .disabled(model.writesBlocked)
                 if let validation { Section { Text(validation).foregroundStyle(ActualTheme.negative) } }
                 if let error = model.errorMessage { Section { ErrorNotice(message: error) } }
             }
@@ -124,7 +130,7 @@ struct BudgetEditor: View {
                         Task {
                             if await model.perform(.budget, arguments: ["month": .string(month), "categoryId": .string(category.id), "amount": .number(cents)]) { dismiss() }
                         }
-                    }.disabled(model.isBusy).bold()
+                    }.disabled(model.isBusy || model.writesBlocked).bold()
                 }
             }
             .navigationDestination(for: TargetsRoute.self) { _ in

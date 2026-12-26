@@ -29,6 +29,7 @@ struct ReportCardFrame<Trailing: View, Content: View>: View {
                 Spacer(minLength: 8)
                 trailing
             }
+            .padding(.trailing, 30)
             content
         }
         // Fills its row, so widgets side by side match in height.

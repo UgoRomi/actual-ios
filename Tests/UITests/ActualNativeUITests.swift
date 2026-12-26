@@ -176,6 +176,9 @@ final class ActualNativeUITests: XCTestCase {
         let none = app.staticTexts["No overspent categories"]
         XCTAssertTrue(none.waitForExistence(timeout: 2) || rows.firstMatch.exists)
         for index in 0..<rows.count { XCTAssertTrue(rows.element(boundBy: index).label.hasSuffix("Overspent")) }
+        if rows.firstMatch.exists {
+            XCTAssertTrue(app.buttons["group-header"].firstMatch.label.contains("whole group"))
+        }
         capture("budget-overspent")
         app.buttons["All"].tap()
 
@@ -1129,6 +1132,20 @@ final class ActualNativeUITests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "No payee", "Uncategorized")).firstMatch
         XCTAssertTrue(uncategorized.waitForExistence(timeout: 10), "A transaction without a category says so")
 
+        let filter = app.buttons["transactions.uncategorized"]
+        filter.tap()
+        let quick = app.buttons["Categorize No payee"].firstMatch
+        XCTAssertTrue(quick.waitForExistence(timeout: 5))
+        quick.tap()
+        let food = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Food'")).firstMatch
+        XCTAssertTrue(food.waitForExistence(timeout: 5))
+        food.tap()
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 10))
+        undo.tap()
+        XCTAssertTrue(quick.waitForExistence(timeout: 10))
+        filter.tap()
+
         // An earlier run may have left the account reconciled to this balance.
         checking.buttons["Reconcile"].tap()
         XCTAssertTrue(app.navigationBars["Reconcile"].waitForExistence(timeout: 10))
@@ -1141,6 +1158,40 @@ final class ActualNativeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Lock transactions"].waitForExistence(timeout: 10), "The adjustment should balance the account")
         XCTAssertTrue(app.staticTexts["Reconciliation balance adjustment"].firstMatch.waitForExistence(timeout: 10))
         capture("register-uncategorized")
+    }
+
+    /// A preference affects all-accounts entry. An edited draft needs an explicit discard.
+    @MainActor
+    func testDemoPreferredPaymentAndDiscard() {
+        let app = XCUIApplication()
+        app.launch()
+        let settings = app.buttons["Settings"]
+        if !settings.waitForExistence(timeout: 5) { app.buttons["Explore a demo budget"].tap() }
+        XCTAssertTrue(settings.waitForExistence(timeout: 30))
+        settings.tap()
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Default payment account'")).firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        picker.tap()
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Capital One Checking'")).firstMatch.tap()
+        let done = app.navigationBars["Settings"].buttons["Done"]
+        if !done.waitForExistence(timeout: 2) { app.navigationBars.buttons.firstMatch.tap() }
+        done.tap()
+        app.tabBars.buttons["Transactions"].tap()
+        app.buttons["Add transaction"].tap()
+        let editor = app.navigationBars["New transaction"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertTrue(describes(app.buttons["transaction-account"], "Capital One Checking"))
+        tapKeys(app, "23")
+        editor.buttons["Cancel"].tap()
+        let discard = app.buttons["Discard changes"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+        XCTAssertTrue(wait(forAbsence: editor))
+        app.tabBars.buttons["Reports"].tap()
+        let edit = app.buttons["Edit Total Income (YTD)"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 20))
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["Edit Widget"].waitForExistence(timeout: 10))
     }
 
     /// The Uncleared chip turns on and off, showing only transactions not yet cleared.
