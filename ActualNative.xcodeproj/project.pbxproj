@@ -57,6 +57,8 @@
 		A43402011D74D5734C7D96ED /* Tests/UITests/ActualNativeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06D988CE8A4343CC9ED0D4F0 /* Tests/UITests/ActualNativeUITests.swift */; };
 		A7E3C1D95B2F4E8061C4D2A1 /* Native/Views/ReconcileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8F4D2EA6C305F9172D5E3B2 /* Native/Views/ReconcileView.swift */; };
 		AB1BDB58B28CF1FDFFC17C52 /* Native/Views/BudgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83416C8B7281940A2D331143 /* Native/Views/BudgetView.swift */; };
+		4329B35C5DF14D6F8FD9212D /* Native/Views/ActualChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9663649260644541BCAA577C /* Native/Views/ActualChatView.swift */; };
+		90C45C244FB44D41A9A82468 /* Native/ActualChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A6FC9FF210440EAA88C9B38 /* Native/ActualChat.swift */; };
 		ACE6F83425944BF1A3750FDA /* Native/Views/CategoryTransactionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A70C3736FC9438A8E9E43FF /* Native/Views/CategoryTransactionsView.swift */; };
 		AD6EF18B16C605CA8C3B9955 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1BB505D4A3C7BD92A98DA78 /* Intents.swift */; };
 		AF716BBB3F56F5E55D747809 /* Native/Views/AccountsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 443F99244216BE707150CE77 /* Native/Views/AccountsView.swift */; };
@@ -158,6 +160,8 @@
 		811B55025A214E8B9035B5F9 /* Native/Reports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Reports.swift; sourceTree = "<group>"; };
 		81255675588A43298DECAEB3 /* Native/Rules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Rules.swift; sourceTree = "<group>"; };
 		83416C8B7281940A2D331143 /* Native/Views/BudgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Views/BudgetView.swift; sourceTree = "<group>"; };
+		9663649260644541BCAA577C /* Native/Views/ActualChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/Views/ActualChatView.swift; sourceTree = "<group>"; };
+		7A6FC9FF210440EAA88C9B38 /* Native/ActualChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/ActualChat.swift; sourceTree = "<group>"; };
 		88C2D1F425FD0D4B7ADC3B2E /* ActualNativeWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ActualNativeWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		8BCCC14C986A49D39DDE270A /* Native/GoalDescription.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native/GoalDescription.swift; sourceTree = "<group>"; };
 		90A8172AA7B91566B2A3FB6A /* WidgetSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WidgetSupport.swift; path = Native/WidgetSupport.swift; sourceTree = "<group>"; };
@@ -257,6 +261,8 @@
 				9E4B2C7A1F6D3E8B5A0C4F21 /* Native/Views/AmountField.swift */,
 				9E4B2C7A1F6D3E8B5A0C4E32 /* Native/Views/BalanceFeedbackView.swift */,
 				83416C8B7281940A2D331143 /* Native/Views/BudgetView.swift */,
+				9663649260644541BCAA577C /* Native/Views/ActualChatView.swift */,
+				7A6FC9FF210440EAA88C9B38 /* Native/ActualChat.swift */,
 				AB9A221DDF49480E9A44C372 /* Native/Importing.swift */,
 				35E8712517604F4091EB62AC /* Native/Views/ImportView.swift */,
 				3F6D4459327E4E6FB05D7E0F /* Native/Views/TagsView.swift */,
@@ -493,6 +499,8 @@
 				5C1A7E0B9D2F4A6E8B3C1D20 /* Native/Views/AmountField.swift in Sources */,
 				5C1A7E0B9D2F4A6E8B3C1E31 /* Native/Views/BalanceFeedbackView.swift in Sources */,
 				AB1BDB58B28CF1FDFFC17C52 /* Native/Views/BudgetView.swift in Sources */,
+				4329B35C5DF14D6F8FD9212D /* Native/Views/ActualChatView.swift in Sources */,
+				90C45C244FB44D41A9A82468 /* Native/ActualChat.swift in Sources */,
 				2ACCE8679E7847AFB73B2225 /* Native/Importing.swift in Sources */,
 				5053EA6B4042432DA9A0EB90 /* Native/Views/ImportView.swift in Sources */,
 				1EE747E8A7BA4902B438745D /* Native/Views/TagsView.swift in Sources */,

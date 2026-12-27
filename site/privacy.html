@@ -58,17 +58,17 @@
 <body>
 <main>
   <h1>Privacy Policy</h1>
-  <p class="meta">Actual Native for iPhone · Effective 7 October 2026</p>
+  <p class="meta">Actual Native for iPhone · Effective 26 December 2026</p>
 
   <div class="summary">
-    <p><strong>In short:</strong> Actual Native does not collect any data about you. There are no accounts with us, no analytics, no advertising and no tracking. Your budget stays on your device and on the Actual server you choose to connect to.</p>
+    <p><strong>In short:</strong> Actual Native does not collect any data about you. There are no accounts with us, no analytics, no advertising and no tracking. Your budget stays on your device and your chosen Actual server unless you opt into features such as budget chat that share information with other services.</p>
   </div>
 
   <h2>Who we are</h2>
   <p>Actual Native is an independent app developed by Ugo Romi. It is an unofficial client for <a href="https://actualbudget.org">Actual Budget</a>, open-source budgeting software, and is not affiliated with or endorsed by the Actual Budget project.</p>
 
   <h2>Information we collect</h2>
-  <p>None. The app has no servers of its own, and it contains no analytics, advertising, crash-reporting or other third-party tracking code. We never receive your budget, transactions, credentials or usage information.</p>
+  <p>None. The app has no servers of its own, and it contains no analytics, advertising, crash-reporting or other third-party tracking code. You choose and manage the servers you connect to, including the optional chat server described below.</p>
 
   <h2>Information stored on your device</h2>
   <p>To work, the app keeps the following on your iPhone:</p>
@@ -86,6 +86,11 @@
   <p>If you sign in with OpenID, the sign-in page of your identity provider opens in the iOS sign-in sheet, and that provider's privacy policy applies.</p>
   <p>The demo budget is created on your device and is not sent anywhere.</p>
 
+  <h2>Optional budget chat</h2>
+  <p>When you pair a chat server, the app sends it your budget file identifier and chat key. The key stays in the Keychain on this device. The app does not send your Actual password or encryption keys to the chat service.</p>
+  <p>When you ask a question, your Hermes server can read the synced budget through Actual MCP. Hermes stores the conversation and sends your question and relevant financial information to OpenRouter and its model provider. These services can read that information even if you encrypt your budget for sync. Their privacy and retention policies apply.</p>
+  <p>Use Settings → Budget chat → Disconnect to remove the chat key. Starting a new chat clears the visible conversation. Neither action deletes records on your server or with the provider.</p>
+
   <h2>Apple features</h2>
   <ul>
     <li><strong>Apple Intelligence.</strong> On supported devices, "Describe Targets" uses Apple's on-device model. Your description is processed on your iPhone and is not sent to us or to Apple.</li>
@@ -95,7 +100,7 @@
   </ul>
 
   <h2>Deleting your data</h2>
-  <p>You can remove a budget from your device by touching and holding it in the budget list. Deleting the app removes its budget data and preferences from your iPhone. iOS may keep the app's Keychain entries, which hold only your server sign-in session and encryption keys, after the app is deleted; they remain inaccessible to other apps. Data on your Actual server is managed through Actual itself.</p>
+  <p>You can remove a budget from your device by touching and holding it in the budget list. Deleting the app removes its budget data and preferences from your iPhone. iOS may keep the app's Keychain entries, which hold your server sign-in session, encryption keys and any chat credentials, after the app is deleted; they remain inaccessible to other apps. Data on your Actual server is managed through Actual itself.</p>
 
   <h2>Children</h2>
   <p>The app is not directed at children and does not knowingly collect information from anyone, including children.</p>

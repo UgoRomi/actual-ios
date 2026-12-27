@@ -43,6 +43,9 @@ struct BudgetView: View {
             // Keeps the large title on the same row as the toolbar buttons.
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
+                if let id = model.overview?.cloudFileId {
+                    ToolbarItem(placement: .topBarTrailing) { AskActualButton(budget: id).id(id) }
+                }
                 ToolbarItem(placement: .topBarTrailing) { monthMenu }
                 ToolbarItem(placement: .topBarTrailing) { SettingsButton() }
             }

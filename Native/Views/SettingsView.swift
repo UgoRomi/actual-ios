@@ -54,6 +54,13 @@ struct SettingsView: View {
                 if !model.writesBlocked, let error = model.syncErrorMessage { Section { ErrorNotice(message: error) } }
                 if let error = model.errorMessage { Section { ErrorNotice(message: error) } }
                 if model.isBudgetOpen {
+                    if let id = model.overview?.cloudFileId {
+                        Section {
+                            NavigationLink { ChatSetup(budget: id) } label: {
+                                Label("Budget chat", systemImage: "bubble.left.and.text.bubble.right")
+                            }
+                        }
+                    }
                     Section("Manage") {
                         NavigationLink { PayeesView() } label: { Label("Payees", systemImage: "person.2") }
                         NavigationLink { RulesView() } label: { Label("Rules", systemImage: "wand.and.rays") }

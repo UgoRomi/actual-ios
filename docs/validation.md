@@ -480,3 +480,9 @@ The [December iPhone audit](ux-audit.md) describes the earlier UI. The transacti
 - The demo on iPhone 17 with iOS 26.5 passed budget navigation and filtering, calculator entry, schedules, categorization and Undo, reconciliation, upcoming transactions and the category spending link. A separate walkthrough verified the default payment account, discard confirmation and opening the report editor directly from a widget.
 
 Still to check by hand are VoiceOver announcements, larger text, the read-only warning on iPad and the revised sign-in layout against a configured server.
+
+## Optional personal chat (26 December 2026)
+
+- Built Actual Native for iOS Simulator. In a separate iPhone 17 Pro simulator harness using the app’s Swift client, chat sheet and theme, verified pairing against a private live deployment, device Keychain save/read/removal and a streamed read-only category check. The harness asked for a connection status only.
+- Verified that invalid credentials and the wrong file ID fail, two consecutive requests preserve follow-up context, and Telegram reconnects. Separate adapter tests exercise interrupted responses and client cancellation.
+- Manual check on device: open a synced budget, pair in Settings → Budget chat, tap Ask Actual in Budget, send a suggestion and ask a follow-up. Stop a reply, reopen the sheet, start a new chat, then disconnect. Confirm that switching budgets does not carry over a transcript or credentials.
